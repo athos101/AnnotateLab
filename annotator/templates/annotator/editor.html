@@ -1,0 +1,2027 @@
+{% extends "annotator/base.html" %}
+{% block title %}{{ project.name }} — AnnotateLab{% endblock %}
+{% block extra_head %}
+<style>
+/* ── RESET & BASE ── */
+html,body{height:100%;overflow:hidden;}
+/* ── LAYOUT ── */
+.app{display:flex;flex-direction:column;height:100vh;}
+header{display:flex;align-items:center;justify-content:space-between;padding:0 20px;height:50px;background:var(--surface);border-bottom:1px solid var(--border);flex-shrink:0;z-index:10;}
+.logo{font-family:'Syne',sans-serif;font-weight:800;font-size:17px;display:flex;align-items:center;gap:9px;}
+.logo-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 12px var(--accent);}
+.logo a{color:var(--text2);font-weight:400;font-size:12px;margin-left:4px;text-decoration:none;}
+.header-mid{font-family:'DM Mono',monospace;font-size:11px;color:var(--text2);display:flex;gap:12px;align-items:center;}
+.header-mid .sep{color:var(--border2);}
+.header-right{display:flex;gap:8px;align-items:center;}
+.app-body{display:flex;flex:1;overflow:hidden;}
+/* ── BUTTONS ── */
+.btn{display:inline-flex;align-items:center;gap:5px;padding:5px 13px;border-radius:6px;border:1px solid var(--border2);background:var(--surface2);color:var(--text);font-family:'Space Grotesk',sans-serif;font-size:12px;font-weight:500;cursor:pointer;transition:all .15s;white-space:nowrap;}
+.btn:hover{background:var(--surface3);border-color:var(--text3);}
+.btn svg{width:13px;height:13px;}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:#0d0f12;font-weight:600;}
+.btn-primary:hover{opacity:.88;}
+.btn-danger{border-color:var(--danger);color:var(--danger);}
+.btn-danger:hover{background:var(--danger);color:#fff;}
+.btn-hough{background:var(--accent2);border-color:var(--accent2);color:#0d0f12;font-weight:600;}
+.btn-hough:hover{opacity:.88;}
+/* ── LEFT PANEL ── */
+.left-panel{width:232px;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0;overflow-y:auto;}
+.panel-section{padding:14px;border-bottom:1px solid var(--border);}
+.panel-label{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--text3);margin-bottom:9px;}
+/* Drop zones */
+.drop-zone{border:1.5px dashed var(--border2);border-radius:8px;padding:12px;text-align:center;cursor:pointer;transition:all .2s;background:var(--surface2);position:relative;}
+.drop-zone:hover,.drop-zone.drag-over{border-color:var(--accent);background:rgba(0,229,195,.04);}
+.drop-zone input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
+.drop-zone-icon{font-size:18px;margin-bottom:3px;}
+.drop-zone-text{font-size:11px;color:var(--text2);line-height:1.4;}
+.drop-zone-text strong{color:var(--accent);font-size:12px;}
+/* Tools */
+.tools-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;}
+.tool-btn{display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 6px;border-radius:6px;border:1.5px solid var(--border);background:var(--surface2);color:var(--text2);cursor:pointer;font-size:9px;font-family:'DM Mono',monospace;transition:all .15s;position:relative;}
+.tool-btn svg{width:15px;height:15px;}
+.tool-btn:hover{border-color:var(--border2);color:var(--text);}
+.tool-btn.active{border-color:var(--accent);color:var(--accent);background:rgba(0,229,195,.07);}
+.tool-shortcut{position:absolute;top:3px;right:4px;font-size:8px;color:var(--text3);}
+/* Zoom */
+.zoom-strip{display:flex;align-items:center;gap:4px;}
+.zm-btn{width:23px;height:23px;border-radius:5px;border:1px solid var(--border);background:var(--surface2);color:var(--text2);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;line-height:1;transition:all .1s;flex-shrink:0;}
+.zm-btn:hover{border-color:var(--accent);color:var(--accent);}
+.zm-val{flex:1;font-family:'DM Mono',monospace;font-size:11px;color:var(--text2);text-align:center;background:var(--surface2);border:1px solid var(--border);border-radius:5px;padding:2px 0;}
+.zm-fit{padding:2px 6px;font-size:9px;font-family:'DM Mono',monospace;border-radius:5px;border:1px solid var(--border);background:var(--surface2);color:var(--text3);cursor:pointer;white-space:nowrap;transition:all .1s;}
+.zm-fit:hover{border-color:var(--accent);color:var(--accent);}
+/* Tags */
+.tag-list{display:flex;flex-direction:column;gap:5px;}
+.tag-item{display:flex;align-items:center;gap:7px;padding:5px 9px;border-radius:6px;border:1.5px solid transparent;background:var(--surface2);cursor:pointer;transition:all .15s;font-size:12px;}
+.tag-item:hover{background:var(--surface3);}
+.tag-item.active{border-color:var(--border2);background:var(--surface3);}
+.tag-color-dot{width:9px;height:9px;border-radius:3px;flex-shrink:0;}
+.tag-name{flex:1;font-weight:500;}
+.tag-count{font-family:'DM Mono',monospace;font-size:9px;color:var(--text3);background:var(--surface);padding:1px 5px;border-radius:3px;}
+.tag-del-btn{width:14px;height:14px;border:none;background:none;color:var(--text3);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:11px;border-radius:2px;flex-shrink:0;}
+.tag-del-btn:hover{background:var(--danger);color:#fff;}
+.add-tag-row{display:flex;gap:5px;margin-top:6px;}
+.tag-input{flex:1;background:var(--surface2);border:1.5px solid var(--border);border-radius:6px;padding:4px 8px;color:var(--text);font-family:'Space Grotesk',sans-serif;font-size:12px;outline:none;transition:border-color .15s;}
+.tag-input:focus{border-color:var(--accent);}
+.add-tag-btn{width:27px;height:27px;border-radius:6px;border:1.5px solid var(--border);background:var(--surface2);color:var(--text2);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s;flex-shrink:0;}
+.add-tag-btn:hover{border-color:var(--accent);color:var(--accent);}
+/* Metadata */
+.meta-table{display:flex;flex-direction:column;gap:3px;}
+.meta-row{display:flex;gap:8px;font-size:11px;padding:3px 0;border-bottom:1px solid var(--border);}
+.meta-key{font-family:'DM Mono',monospace;color:var(--text3);font-size:10px;min-width:55px;padding-top:1px;}
+.meta-val{color:var(--text2);word-break:break-all;}
+/* Image filmstrip */
+.filmstrip{display:flex;flex-direction:column;gap:4px;padding:8px;}
+.filmstrip-item{display:flex;align-items:center;gap:8px;padding:5px 7px;border-radius:6px;border:1.5px solid transparent;background:var(--surface2);cursor:pointer;transition:all .15s;font-size:11px;position:relative;}
+.filmstrip-item:hover{border-color:var(--border2);}
+.filmstrip-item.active{border-color:var(--accent);}
+.filmstrip-thumb{width:36px;height:28px;object-fit:cover;border-radius:3px;flex-shrink:0;background:var(--surface3);}
+.filmstrip-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text2);}
+.filmstrip-badge{font-family:'DM Mono',monospace;font-size:9px;background:var(--accent);color:#0d0f12;border-radius:3px;padding:1px 4px;flex-shrink:0;}
+/* ── CANVAS AREA ── */
+.canvas-area{flex:1;display:flex;flex-direction:column;overflow:hidden;background:var(--bg);position:relative;}
+.canvas-toolbar{display:flex;align-items:center;justify-content:space-between;padding:0 16px;height:40px;background:var(--surface);border-bottom:1px solid var(--border);flex-shrink:0;gap:12px;}
+.canvas-info{font-family:'DM Mono',monospace;font-size:11px;color:var(--text2);display:flex;align-items:center;gap:12px;flex:1;min-width:0;overflow:hidden;}
+.canvas-info .dot{color:var(--text3);}
+.canvas-wrapper{flex:1;position:relative;overflow:hidden;background:var(--bg);}
+#canvas-container{position:absolute;top:0;left:0;user-select:none;transform-origin:0 0;}
+#main-canvas{display:block;border-radius:0;box-shadow:0 0 0 1px var(--border);}
+#annotation-svg{position:absolute;top:0;left:0;overflow:visible;}
+#draw-canvas{position:absolute;top:0;left:0;}
+/* hint bar */
+.hint-bar{position:absolute;bottom:64px;left:50%;transform:translateX(-50%);background:rgba(13,15,18,.92);border:1px solid var(--border2);border-radius:8px;padding:5px 14px;font-family:'DM Mono',monospace;font-size:11px;color:var(--text2);pointer-events:none;z-index:50;white-space:nowrap;backdrop-filter:blur(6px);display:none;}
+.hint-bar.visible{display:block;}
+.hint-bar kbd{background:var(--surface3);border:1px solid var(--border2);border-radius:3px;padding:1px 4px;color:var(--accent);font-size:10px;}
+/* nav */
+.nav-area{display:flex;align-items:center;justify-content:center;gap:14px;padding:12px;border-top:1px solid var(--border);background:var(--surface);flex-shrink:0;}
+.nav-btn{width:36px;height:36px;border-radius:8px;border:1.5px solid var(--border2);background:var(--surface2);color:var(--text);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s;}
+.nav-btn:hover:not(:disabled){border-color:var(--accent);color:var(--accent);background:rgba(0,229,195,.07);}
+.nav-btn:disabled{opacity:.3;cursor:not-allowed;}
+.progress-strip{display:flex;align-items:center;gap:8px;flex:1;max-width:440px;}
+.progress-bar-bg{flex:1;height:3px;background:var(--surface3);border-radius:2px;overflow:hidden;}
+.progress-bar-fill{height:100%;background:var(--accent);border-radius:2px;transition:width .3s;box-shadow:0 0 8px var(--accent);}
+.nav-counter{font-family:'DM Mono',monospace;font-size:11px;color:var(--text2);white-space:nowrap;}
+/* ── RIGHT PANEL ── */
+.right-panel{width:210px;background:var(--surface);border-left:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0;overflow-y:auto;}
+.ann-list{display:flex;flex-direction:column;gap:4px;padding:10px;}
+.ann-item{display:flex;align-items:center;gap:7px;padding:7px 9px;border-radius:6px;background:var(--surface2);border:1.5px solid var(--border);font-size:11px;cursor:pointer;transition:all .15s;}
+.ann-item:hover{border-color:var(--border2);}
+.ann-item.selected{border-color:var(--accent);}
+.ann-color-dot{width:7px;height:7px;border-radius:2px;flex-shrink:0;}
+.ann-info{flex:1;min-width:0;}
+.ann-tag{font-weight:500;color:var(--text);}
+.ann-shape{font-family:'DM Mono',monospace;font-size:9px;color:var(--accent3);}
+.ann-source{font-family:'DM Mono',monospace;font-size:9px;color:var(--accent2);}
+.ann-coords{font-family:'DM Mono',monospace;font-size:9px;color:var(--text3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.ann-del{width:16px;height:16px;border-radius:3px;border:none;background:transparent;color:var(--text3);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:11px;transition:all .1s;flex-shrink:0;}
+.ann-del:hover{background:var(--danger);color:#fff;}
+/* ── MODALS ── */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.72);backdrop-filter:blur(5px);z-index:500;display:flex;align-items:center;justify-content:center;}
+.modal-overlay.hidden{display:none;}
+.modal{background:var(--surface);border:1.5px solid var(--border2);border-radius:13px;padding:22px;width:400px;display:flex;flex-direction:column;gap:14px;}
+.modal.wide{width:560px;}
+.modal-title{font-family:'Syne',sans-serif;font-size:18px;font-weight:700;}
+.modal-sub{font-size:12px;color:var(--text2);}
+.tag-picker-grid{display:flex;flex-wrap:wrap;gap:7px;}
+.tag-pick-btn{padding:5px 13px;border-radius:6px;border:2px solid transparent;cursor:pointer;font-family:'Space Grotesk',sans-serif;font-size:13px;font-weight:600;color:#0d0f12;transition:all .15s;}
+.tag-pick-btn:hover{transform:scale(1.05);}
+.tag-pick-btn.selected{border-color:white;box-shadow:0 0 0 2px rgba(255,255,255,.3);}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;}
+/* Hough modal specifics */
+.hough-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.form-group{display:flex;flex-direction:column;gap:5px;}
+.form-label{font-family:'DM Mono',monospace;font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.06em;display:flex;justify-content:space-between;}
+.form-label span{color:var(--accent);font-family:'DM Mono',monospace;}
+.form-input{background:var(--surface2);border:1.5px solid var(--border);border-radius:7px;padding:6px 10px;color:var(--text);font-family:'Space Grotesk',sans-serif;font-size:13px;outline:none;transition:border-color .15s;width:100%;}
+.form-input:focus{border-color:var(--accent);}
+input[type=range]{width:100%;accent-color:var(--accent);}
+.hough-scope{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--text2);}
+.hough-scope label{display:flex;align-items:center;gap:5px;cursor:pointer;}
+/* Export preview */
+.export-body{background:var(--surface2);border-radius:8px;padding:10px;font-family:'DM Mono',monospace;font-size:10px;color:var(--text2);max-height:280px;overflow-y:auto;line-height:1.7;white-space:pre;}
+/* Progress overlay */
+.progress-overlay{position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:900;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;}
+.progress-overlay.hidden{display:none;}
+.progress-overlay-title{font-family:'Syne',sans-serif;font-size:20px;font-weight:700;}
+.progress-overlay-sub{font-size:13px;color:var(--text2);}
+.progress-track{width:320px;height:6px;background:var(--surface3);border-radius:3px;overflow:hidden;}
+.progress-track-fill{height:100%;background:var(--accent);border-radius:3px;transition:width .3s;box-shadow:0 0 10px var(--accent);}
+/* Welcome */
+#welcome{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:40px;}
+.welcome-title{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;text-align:center;}
+.welcome-sub{font-size:13px;color:var(--text2);text-align:center;max-width:340px;line-height:1.6;}
+.hidden{display:none!important;}
+</style>
+{% endblock %}
+
+{% block body %}
+<div class="app">
+<header>
+  <div class="logo">
+    <div class="logo-dot"></div>
+    AnnotateLab
+    <a href="{% url 'index' %}">← projetos</a>
+  </div>
+  <div class="header-mid" id="header-status">
+    <span>{{ project.name }}</span>
+    <span class="sep">·</span>
+    <span id="hdr-images">0 imagens</span>
+    <span class="sep">·</span>
+    <span id="hdr-anns">0 anotações</span>
+  </div>
+  <div class="header-right">
+    <button class="btn btn-hough" onclick="openDetectModal()">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><ellipse cx="8" cy="8" rx="6" ry="4.5"/><circle cx="8" cy="8" r="1.5" fill="currentColor"/></svg>
+      Pré-anotar
+    </button>
+    <button class="btn" onclick="openSubsetModal()" style="border-color:var(--accent3);color:var(--accent3);">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="7" height="7" rx="1"/><rect x="7" y="7" width="7" height="7" rx="1"/></svg>
+      Recortes (disks)
+    </button>
+    <button class="btn" onclick="downloadMasks()" style="border-color:var(--accent);color:var(--accent);">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6"/></svg>
+      Máscaras (halo)
+    </button>
+    <button class="btn" onclick="openConfigModal()" style="border-color:var(--warning);color:var(--warning);">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 1v3M8 12v3M1 8h3M12 8h3M3.5 3.5l2 2M10.5 10.5l2 2M3.5 12.5l2-2M10.5 5.5l2-2"/><circle cx="8" cy="8" r="2.5"/></svg>
+      Conjuntos
+    </button>
+    <a class="btn btn-primary" href="{% url 'export_json' project.pk %}">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 10v3a1 1 0 001 1h10a1 1 0 001-1v-3M8 2v8M5 7l3 3 3-3"/></svg>
+      Exportar JSON
+    </a>
+  </div>
+</header>
+
+<div class="app-body">
+
+<!-- ══ LEFT PANEL ══ -->
+<div class="left-panel">
+
+  <!-- Linked folder -->
+  <div class="panel-section">
+    <div class="panel-label">Pasta vinculada</div>
+    <div id="folder-path" style="font-size:11px;color:var(--text2);word-break:break-all;font-family:'DM Mono',monospace;margin-bottom:8px;">{{ project.source_dir|default:"— nenhuma —" }}</div>
+    <input class="tag-input" id="folder-input" placeholder="C:\caminho\da\pasta" style="width:100%;margin-bottom:6px;" value="{{ project.source_dir }}">
+    <button class="btn" style="width:100%;justify-content:center;" onclick="rescanFolder()">Vincular / Re-escanear</button>
+    <div id="scan-status" style="font-size:11px;color:var(--text3);margin-top:7px;font-family:'DM Mono',monospace;"></div>
+  </div>
+
+  <!-- Drawing tools -->
+  <div class="panel-section">
+    <div class="panel-label">Ferramenta</div>
+    <div class="tools-grid">
+      <button class="tool-btn active" id="tool-rect" onclick="setTool('rect')">
+        <span class="tool-shortcut">R</span>
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="12" height="10" rx="1"/></svg>
+        BBOX
+      </button>
+      <button class="tool-btn" id="tool-ellipse" onclick="setTool('ellipse')">
+        <span class="tool-shortcut">E</span>
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><ellipse cx="8" cy="8" rx="6" ry="4.5"/></svg>
+        ELIPSE
+      </button>
+      <button class="tool-btn" id="tool-polygon" onclick="setTool('polygon')">
+        <span class="tool-shortcut">P</span>
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="8,2 14,6 12,13 4,13 2,6"/></svg>
+        POLÍGONO
+      </button>
+      <button class="tool-btn" id="tool-halo" onclick="setTool('halo')">
+        <span class="tool-shortcut">H</span>
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6" stroke-dasharray="2 1.6"/><circle cx="8" cy="8" r="2" fill="currentColor" stroke="none"/></svg>
+        HALO
+      </button>
+      <button class="tool-btn" id="tool-freehand" onclick="setTool('freehand')">
+        <span class="tool-shortcut">L</span>
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.2c3.1 0 5.6 1.9 5.6 4.3 0 1.6-1.1 2.6-2.3 2.6-.9 0-1.4-.5-1.4-1.1 0-.8.8-1.1.8-1.9 0-1.3-1.5-2.2-3-2.2-2.3 0-4 1.7-4 3.9 0 2.6 2.2 4.5 5 4.5"/></svg>
+        LAÇO
+      </button>
+      <button class="tool-btn" id="tool-select" onclick="setTool('select')">
+        <span class="tool-shortcut">S</span>
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 2l10 5-5 1.5L6 13 3 2z"/></svg>
+        AJUSTAR
+      </button>
+      <button class="tool-btn" id="tool-clone" onclick="setTool('clone')">
+        <span class="tool-shortcut">C</span>
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="5" width="8" height="8" rx="1"/><rect x="6" y="2" width="8" height="8" rx="1"/></svg>
+        CLONAR
+      </button>
+    </div>
+  </div>
+
+  <!-- Zoom -->
+  <div class="panel-section">
+    <div class="panel-label">Zoom <span style="color:var(--text3);font-size:9px;">· scroll · arraste fora das regiões p/ mover</span></div>
+    <div class="zoom-strip">
+      <button class="zm-btn" onclick="changeZoom(-0.15)">−</button>
+      <div class="zm-val" id="zoom-val-side">100%</div>
+      <button class="zm-btn" onclick="changeZoom(0.15)">+</button>
+      <button class="zm-fit" onclick="resetZoom()">FIT</button>
+    </div>
+  </div>
+
+  <!-- Tags -->
+  <div class="panel-section">
+    <div class="panel-label">Rótulos / Classes</div>
+    <div class="tag-list" id="tag-list"></div>
+    <div class="add-tag-row">
+      <input class="tag-input" id="new-tag-input" placeholder="Novo rótulo…" onkeydown="if(event.key==='Enter')addTagUI()">
+      <button class="add-tag-btn" onclick="addTagUI()">
+        <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="6" y1="1" x2="6" y2="11"/><line x1="1" y1="6" x2="11" y2="6"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Metadata display -->
+  <div class="panel-section" id="meta-display" style="display:none;">
+    <div class="panel-label">Metadados</div>
+    <div class="meta-table" id="meta-table"></div>
+  </div>
+
+  <!-- Image filmstrip -->
+  <div class="panel-section" style="flex:1;overflow-y:auto;padding:8px 0;">
+    <div class="panel-label" style="padding:0 14px 8px;">Imagens do projeto</div>
+    <div class="filmstrip" id="filmstrip"></div>
+  </div>
+
+</div>
+
+<!-- ══ CANVAS AREA ══ -->
+<div class="canvas-area">
+  <div class="canvas-toolbar" id="canvas-toolbar" style="display:none;">
+    <div class="canvas-info">
+      <span id="img-filename" style="color:var(--text);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px;">—</span>
+      <span class="dot">·</span>
+      <span id="img-dims">—</span>
+      <span class="dot">·</span>
+      <span id="ann-count-bar">0 anotações</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:3px;">
+      <button class="zm-btn" onclick="changeZoom(-0.1)">−</button>
+      <span class="zm-val" id="zoom-val-top" style="min-width:44px;text-align:center;font-size:11px;color:var(--text2);">100%</span>
+      <button class="zm-btn" onclick="changeZoom(0.1)">+</button>
+      <button class="zm-fit" onclick="resetZoom()">FIT</button>
+    </div>
+  </div>
+
+  <!-- Welcome state -->
+  <div id="welcome">
+    <div class="welcome-title">{{ project.name }}</div>
+    <div class="welcome-sub">Informe o caminho de uma pasta com imagens no painel à esquerda e clique <b>Vincular / Re-escanear</b> para começar.</div>
+    <button class="btn btn-primary" onclick="document.getElementById('folder-input').focus()">
+      Vincular pasta
+    </button>
+  </div>
+
+  <!-- Canvas stack (hidden until images loaded) -->
+  <div class="canvas-wrapper hidden" id="canvas-wrapper">
+    <div id="canvas-container">
+      <canvas id="main-canvas"></canvas>
+      <svg id="annotation-svg"></svg>
+      <canvas id="draw-canvas"></canvas>
+    </div>
+  </div>
+
+  <div class="hint-bar" id="hint-bar">
+    Clique para adicionar pontos &nbsp;·&nbsp; <kbd>Enter</kbd> ou duplo-clique para fechar &nbsp;·&nbsp; <kbd>Esc</kbd> para cancelar
+  </div>
+
+  <!-- Navigation -->
+  <div class="nav-area hidden" id="nav-area">
+    <button class="nav-btn" id="prev-btn" onclick="navigate(-1)" disabled>
+      <svg width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4L5 9l6 5"/></svg>
+    </button>
+    <div class="progress-strip">
+      <span class="nav-counter">
+        <input type="number" id="goto-input" min="1" value="1"
+          style="width:46px;background:var(--surface2);border:1px solid var(--border);border-radius:4px;color:var(--text);font-family:'DM Mono',monospace;font-size:11px;text-align:center;padding:2px 0;"
+          onkeydown="if(event.key==='Enter'){goToInputCommit();this.blur();}else if(event.key==='Escape'){this.value=st.currentIndex+1;this.blur();}"
+          onblur="goToInputCommit()" onclick="this.select()">
+        <span id="nav-total">/ 1</span>
+      </span>
+      <div class="progress-bar-bg"><div class="progress-bar-fill" id="progress-fill" style="width:0%"></div></div>
+    </div>
+    <button class="nav-btn" id="next-btn" onclick="navigate(1)">
+      <svg width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 4l6 5-6 5"/></svg>
+    </button>
+  </div>
+</div>
+
+<!-- ══ RIGHT PANEL ══ -->
+<div class="right-panel">
+  <div class="panel-section" style="border-bottom:1px solid var(--border);">
+    <div class="panel-label">Anotações</div>
+  </div>
+  <div class="ann-list" id="ann-list">
+    <div style="font-size:11px;color:var(--text3);text-align:center;padding:14px;">Nenhuma anotação ainda</div>
+  </div>
+</div>
+
+</div><!-- app-body -->
+</div><!-- app -->
+
+<!-- ══ TAG PICKER MODAL ══ -->
+<div class="modal-overlay hidden" id="tag-modal">
+  <div class="modal">
+    <div class="modal-title">Classificar objeto</div>
+    <div class="modal-sub">Escolha o rótulo para esta anotação:</div>
+    <div class="tag-picker-grid" id="tag-picker-grid"></div>
+    <div style="display:flex;gap:6px;align-items:center;">
+      <input class="form-input" id="tagmodal-new-input" placeholder="Ou criar novo rótulo…" style="flex:1;"
+        onkeydown="if(event.key==='Enter')confirmAnnotationNew()">
+      <button class="btn" onclick="confirmAnnotationNew()">Criar</button>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="cancelAnnotation()">Cancelar</button>
+      <button class="btn btn-primary" onclick="confirmAnnotation()">Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ DETECT MODAL (contour + fitEllipse) ══ -->
+<div class="modal-overlay hidden" id="hough-modal">
+  <div class="modal wide">
+    <div class="modal-title">
+      <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="var(--accent2)" stroke-width="1.5" style="vertical-align:middle;margin-right:6px"><ellipse cx="8" cy="8" rx="6" ry="4.5"/><circle cx="8" cy="8" r="1.5" fill="var(--accent2)"/></svg>
+      Pré-anotação — Contorno + fitEllipse
+    </div>
+    <div class="modal-sub">Detecta elipses automaticamente ajustando contornos da imagem (<code style="color:var(--accent);font-size:11px;">cv2.fitEllipse</code>). As detecções entram com fonte <em>auto</em> e podem ser ajustadas/rotuladas normalmente. Re-executar substitui as detecções <em>auto</em> anteriores e preserva as anotações manuais.</div>
+
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <!-- Scope -->
+      <div class="form-group">
+        <div class="form-label">Aplicar em <span id="det-total" style="color:var(--text3);"></span></div>
+        <div class="hough-scope" style="flex-wrap:wrap;">
+          <label><input type="radio" name="hough-scope" value="all" checked> Todas</label>
+          <label><input type="radio" name="hough-scope" value="current"> Imagem atual</label>
+          <label><input type="radio" name="hough-scope" value="range"> Intervalo</label>
+        </div>
+        <div id="det-range-row" style="display:none;align-items:center;gap:8px;margin-top:7px;">
+          <span style="font-size:12px;color:var(--text2);">Da imagem</span>
+          <input class="form-input" id="det-from" type="number" min="1" value="1" style="width:82px;">
+          <span style="font-size:12px;color:var(--text2);">até</span>
+          <input class="form-input" id="det-to" type="number" min="1" value="20" style="width:82px;">
+        </div>
+      </div>
+
+      <!-- Label -->
+      <div class="form-group">
+        <div class="form-label">Rótulo das detecções</div>
+        <select class="form-input" id="hough-tag-select">
+          <option value="__new__">+ Novo rótulo…</option>
+        </select>
+        <input class="form-input" id="hough-new-tag" placeholder="Nome do novo rótulo (ex: object)" style="display:none;margin-top:5px;">
+      </div>
+
+      <!-- Method -->
+      <div class="form-group">
+        <div class="form-label">Método</div>
+        <div class="hough-scope">
+          <label><input type="radio" name="det-mode" value="edges" checked onchange="updateDetectMode()"> Bordas (halos)</label>
+          <label><input type="radio" name="det-mode" value="threshold" onchange="updateDetectMode()"> Limiar (disks fracos)</label>
+        </div>
+      </div>
+
+      <!-- Parameters -->
+      <div class="hough-grid">
+        <div class="form-group">
+          <div class="form-label">Blur kernel <span id="lbl-blur">5</span></div>
+          <input type="range" min="1" max="21" step="2" value="5" id="det-blur" oninput="document.getElementById('lbl-blur').textContent=this.value">
+        </div>
+        <div class="form-group">
+          <div class="form-label">Contraste (CLAHE) <span id="lbl-clahe">0</span></div>
+          <input type="range" min="0" max="8" step="0.5" value="0" id="det-clahe" oninput="document.getElementById('lbl-clahe').textContent=(this.value=='0'?'off':parseFloat(this.value).toFixed(1))">
+        </div>
+        <div class="form-group det-edge">
+          <div class="form-label">Canny baixo <span id="lbl-clo">50</span></div>
+          <input type="range" min="0" max="255" step="1" value="50" id="det-clo" oninput="document.getElementById('lbl-clo').textContent=this.value">
+        </div>
+        <div class="form-group det-edge">
+          <div class="form-label">Canny alto <span id="lbl-chi">150</span></div>
+          <input type="range" min="0" max="255" step="1" value="150" id="det-chi" oninput="document.getElementById('lbl-chi').textContent=this.value">
+        </div>
+        <div class="form-group det-edge">
+          <div class="form-label">Dilatação <span id="lbl-dil">1</span></div>
+          <input type="range" min="0" max="5" step="1" value="1" id="det-dil" oninput="document.getElementById('lbl-dil').textContent=this.value">
+        </div>
+        <div class="form-group det-thresh" style="display:none;">
+          <div class="form-label">Vizinhança <span id="lbl-tblk">51</span></div>
+          <input type="range" min="11" max="151" step="2" value="51" id="det-tblk" oninput="document.getElementById('lbl-tblk').textContent=this.value">
+        </div>
+        <div class="form-group det-thresh" style="display:none;">
+          <div class="form-label">Limiar C <span id="lbl-tc">5</span></div>
+          <input type="range" min="0" max="20" step="1" value="5" id="det-tc" oninput="document.getElementById('lbl-tc').textContent=this.value">
+        </div>
+        <div class="form-group">
+          <div class="form-label">Raio mín <span id="lbl-rmin">8</span>px</div>
+          <input type="range" min="1" max="200" step="1" value="8" id="det-rmin" oninput="document.getElementById('lbl-rmin').textContent=this.value">
+        </div>
+        <div class="form-group">
+          <div class="form-label">Raio máx <span id="lbl-rmax">0</span>px</div>
+          <input type="range" min="0" max="500" step="1" value="0" id="det-rmax" oninput="document.getElementById('lbl-rmax').textContent=this.value+(this.value=='0'?' (auto)':'')">
+        </div>
+        <div class="form-group">
+          <div class="form-label">Alongamento máx <span id="lbl-asp">3.0</span></div>
+          <input type="range" min="1.5" max="10" step="0.5" value="3" id="det-aspect" oninput="document.getElementById('lbl-asp').textContent=(this.value=='10'?'∞':parseFloat(this.value).toFixed(1))">
+        </div>
+      </div>
+      <div style="font-size:11px;color:var(--text3);">Alongamento = eixo maior ÷ eixo menor. Menor = descarta mais elipses alongadas (ruído/traços); <b>∞</b> desliga o filtro. No método <b>Limiar</b>, diminua o <b>Limiar C</b> para pegar disks de menor contraste.</div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn" onclick="closeHoughModal()">Cancelar</button>
+      <button class="btn btn-hough" onclick="runDetect()">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><ellipse cx="8" cy="8" rx="6" ry="4.5"/></svg>
+        Detectar
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ DETECT PROGRESS OVERLAY ══ -->
+<div class="progress-overlay hidden" id="hough-progress">
+  <div class="progress-overlay-title">Detectando…</div>
+  <div class="progress-overlay-sub" id="hough-progress-sub">Ajustando elipses aos contornos</div>
+  <div class="progress-track"><div class="progress-track-fill" id="hough-progress-fill" style="width:5%"></div></div>
+</div>
+
+<!-- ══ SUBSET MODAL ══ -->
+<div class="modal-overlay hidden" id="subset-modal">
+  <div class="modal">
+    <div class="modal-title">
+      <svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="var(--accent3)" stroke-width="1.5" style="vertical-align:middle;margin-right:6px"><rect x="2" y="2" width="7" height="7" rx="1"/><rect x="7" y="7" width="7" height="7" rx="1"/></svg>
+      Recortes por rótulo
+    </div>
+    <div class="modal-sub">
+      Selecione os rótulos para recortar. Cada região vira uma imagem recortada,
+      organizada em uma pasta por rótulo dentro do ZIP (dataset do classificador de disks).
+    </div>
+    <div id="subset-tag-list" style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;"></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeSubsetModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="downloadSubset()" id="subset-download-btn">
+        <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1 9v2a1 1 0 001 1h10a1 1 0 001-1V9M7 1v7M4.5 6L7 8.5 9.5 6"/></svg>
+        Baixar ZIP
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ SUBSET PROGRESS OVERLAY ══ -->
+<div class="progress-overlay hidden" id="subset-progress">
+  <div class="progress-overlay-title">Gerando arquivo…</div>
+  <div class="progress-overlay-sub">Recortando regiões e montando o ZIP</div>
+  <div class="progress-track"><div class="progress-track-fill" id="subset-progress-fill" style="width:30%"></div></div>
+</div>
+
+<!-- ══ LABEL SET MODAL ══ -->
+<div class="modal-overlay hidden" id="config-modal">
+  <div class="modal wide">
+    <div class="modal-title">
+      <svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="var(--warning)" stroke-width="1.5" style="vertical-align:middle;margin-right:6px"><path d="M8 1v3M8 12v3M1 8h3M12 8h3"/><circle cx="8" cy="8" r="2.5"/></svg>
+      Conjuntos de rótulos
+    </div>
+    <div class="modal-sub">
+      Um conjunto guarda o <b>rótulo e a posição</b> de cada região da imagem de
+      origem (fração da largura/altura). Ao aplicar, cada posição salva é
+      atribuída à região <b>mais próxima</b> na imagem de destino — não pela
+      ordem em que foram desenhadas/detectadas. Ideal para plates com o mesmo
+      layout físico mas raios diferentes.
+    </div>
+
+    <!-- Save current -->
+    <div style="background:var(--surface2);border:1.5px solid var(--border);border-radius:9px;padding:12px;display:flex;flex-direction:column;gap:8px;">
+      <div class="panel-label" style="margin:0;">Salvar conjunto a partir da imagem atual</div>
+      <div id="config-current-preview" style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text2);"></div>
+      <div style="display:flex;gap:6px;">
+        <input class="form-input" id="config-name-input" placeholder="Nome (ex: layout A)" style="flex:1;"
+          onkeydown="if(event.key==='Enter')saveConfig()">
+        <button class="btn btn-primary" onclick="saveConfig()">Salvar</button>
+      </div>
+    </div>
+
+    <!-- Saved configs list -->
+    <div>
+      <div class="panel-label">Conjuntos salvos</div>
+      <div id="config-list" style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;"></div>
+    </div>
+
+    <!-- Apply scope -->
+    <div class="form-group">
+      <div class="form-label">Aplicar em <span id="cfg-total" style="color:var(--text3);"></span></div>
+      <div class="hough-scope" style="flex-wrap:wrap;">
+        <label><input type="radio" name="config-scope" value="current" checked> Imagem atual</label>
+        <label><input type="radio" name="config-scope" value="all"> Todas</label>
+        <label><input type="radio" name="config-scope" value="range"> Intervalo</label>
+      </div>
+      <div id="cfg-range-row" style="display:none;align-items:center;gap:8px;margin-top:7px;">
+        <span style="font-size:12px;color:var(--text2);">Da imagem</span>
+        <input class="form-input" id="cfg-from" type="number" min="1" value="1" style="width:82px;">
+        <span style="font-size:12px;color:var(--text2);">até</span>
+        <input class="form-input" id="cfg-to" type="number" min="1" value="20" style="width:82px;">
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn" onclick="closeConfigModal()">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════════
+// DJANGO CONFIG
+// ══════════════════════════════════════════════════════════
+const PROJECT_ID = {{ project.pk }};
+const CSRF_TOKEN = '{{ csrf_token }}';
+
+// The csrftoken cookie can be refreshed by the browser/server while this
+// page stays open for a long time (autosave is long-lived and never
+// reloads). Reading it fresh on every request — instead of trusting the
+// value baked in at page load — avoids "CSRF token incorrect" 403s that
+// otherwise persist for the rest of the session once the cookie changes.
+function csrfToken() {
+  const m = document.cookie.match('(?:^|; )csrftoken=([^;]*)');
+  return m ? decodeURIComponent(m[1]) : CSRF_TOKEN;
+}
+
+const INITIAL_IMAGES = {{ images_json|safe }};
+const INITIAL_TAGS = [
+  {% for t in tags %}
+  {id:{{ t.pk }}, name:'{{ t.name|escapejs }}', color:'{{ t.color }}'},
+  {% endfor %}
+];
+
+// ══════════════════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════════════════
+const st = {
+  images: [...INITIAL_IMAGES],   // {id,name,url,annotated}
+  currentIndex: 0,
+  tags: [...INITIAL_TAGS],
+  currentTagIdx: null,
+  tool: 'rect',
+  zoom: 1, panX: 0, panY: 0,
+  imgW: 0, imgH: 0,
+  drawing: false, drawStart: null, pendingShape: null,
+  polyPoints: [], polyMousePos: null,
+  freePoints: [], freeDrawing: false,
+  haloCenter: null, haloR: 0, haloSnapped: false,
+  dragging: false, dragAnnId: null, dragStart: null, dragSnap: null,
+  resizing: null,                // {id, handle}
+  panning: false, panStart: null, spaceHeld: false,
+  selectedAnn: null,
+  annotations: [],               // current image's regions (working shape)
+  dirty: false,
+};
+
+const TAG_COLORS = ['#00e5c3','#ff6b35','#a78bfa','#fbbf24','#34d399','#f472b6','#60a5fa','#fb923c','#e879f9','#4ade80','#38bdf8','#f87171'];
+const FILM_WINDOW = 20;          // thumbnails rendered around the current index
+
+// ── DOM ─────────────────────────────────────────────────
+const mainCanvas = document.getElementById('main-canvas');
+const drawCanvas = document.getElementById('draw-canvas');
+const annSvg     = document.getElementById('annotation-svg');
+const mainCtx    = mainCanvas.getContext('2d');
+const drawCtx    = drawCanvas.getContext('2d');
+const container  = document.getElementById('canvas-container');
+const wrapper    = document.getElementById('canvas-wrapper');
+const hintBar    = document.getElementById('hint-bar');
+
+// ══════════════════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════════════════
+function init() {
+  renderTagList();
+  renderFilmstrip();
+  populateHoughTagSelect();
+  if (st.images.length) {
+    showEditor();
+    goTo(0);
+  }
+}
+
+// ══════════════════════════════════════════════════════════
+// API HELPERS
+// ══════════════════════════════════════════════════════════
+async function api(url, method='GET', body=null) {
+  const opts = { method, headers: {'X-CSRFToken': csrfToken()} };
+  if (body) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+  const r = await fetch(url, opts);
+  if (!r.ok) {
+    let msg = `HTTP ${r.status}`;
+    try { const j = await r.json(); if (j.error) msg = j.error; } catch(e) {}
+    throw new Error(msg);
+  }
+  return r.json();
+}
+
+// ══════════════════════════════════════════════════════════
+// FOLDER LINKING
+// ══════════════════════════════════════════════════════════
+async function rescanFolder() {
+  const src = document.getElementById('folder-input').value.trim();
+  const status = document.getElementById('scan-status');
+  status.textContent = 'Escaneando…';
+  try {
+    const data = await api(`/project/${PROJECT_ID}/scan/`, 'POST', {source_dir: src});
+    status.textContent = `${data.images} imagem(ns) encontrada(s)`;
+    showToast(`✓ ${data.images} imagens vinculadas`, 'success');
+    setTimeout(() => location.reload(), 500);
+  } catch(e) {
+    status.textContent = 'Erro: ' + e.message;
+    showToast('Erro ao escanear: ' + e.message, 'error');
+  }
+}
+
+// ══════════════════════════════════════════════════════════
+// NAVIGATION & IMAGE LOADING
+// ══════════════════════════════════════════════════════════
+function showEditor() {
+  document.getElementById('welcome').classList.add('hidden');
+  document.getElementById('canvas-wrapper').classList.remove('hidden');
+  document.getElementById('nav-area').classList.remove('hidden');
+  document.getElementById('canvas-toolbar').style.display = 'flex';
+}
+
+async function goTo(idx) {
+  if (!st.images.length) return;
+  if (st.dirty) await saveCurrentAnnotations();
+  st.currentIndex = Math.max(0, Math.min(idx, st.images.length - 1));
+  cancelPolygon(); st.drawing = false;
+  st.dragging = false; st.resizing = null; st.selectedAnn = null;
+
+  const cur = st.currentIndex + 1, total = st.images.length;
+  const gotoInput = document.getElementById('goto-input');
+  gotoInput.value = cur; gotoInput.max = total;
+  document.getElementById('nav-total').textContent = `/ ${total}`;
+  document.getElementById('progress-fill').style.width = `${(cur/total)*100}%`;
+  document.getElementById('prev-btn').disabled = cur === 1;
+  document.getElementById('next-btn').disabled = cur === total;
+
+  renderFilmstrip();
+  await loadImageData(st.images[st.currentIndex].id);
+}
+
+async function loadImageData(imageId) {
+  try {
+    const data = await api(`/image/${imageId}/data/`);
+    st.annotations = (data.annotations || []).map(a => ({
+      id: a.id || genId(),
+      label: a.label, color: a.color || '#00e5c3',
+      geometry: a.geometry, source: a.source || 'manual',
+      data: normalizeIn(a.geometry, a.data),
+    }));
+    st.dirty = false;
+    loadImageToCanvas(data.url, data.name, data.metadata);
+  } catch(e) { showToast('Erro ao carregar imagem', 'error'); }
+}
+
+function genId() { return 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+
+// Convert incoming polygon points [[x,y]] → [{x,y}] for internal use
+function normalizeIn(geom, data) {
+  const d = JSON.parse(JSON.stringify(data || {}));
+  if (geom === 'polygon' && Array.isArray(d.points)) {
+    d.points = d.points.map(p => Array.isArray(p) ? {x:p[0], y:p[1]} : p);
+  }
+  return d;
+}
+// Convert outgoing polygon points [{x,y}] → [[x,y]] for the sidecar
+function normalizeOut(geom, data) {
+  const d = JSON.parse(JSON.stringify(data || {}));
+  if (geom === 'polygon' && Array.isArray(d.points)) {
+    d.points = d.points.map(p => Array.isArray(p) ? p : [p.x, p.y]);
+  }
+  return d;
+}
+
+function loadImageToCanvas(url, name, metadata) {
+  const image = new Image();
+  image.onload = () => {
+    st.imgW = image.naturalWidth;
+    st.imgH = image.naturalHeight;
+    mainCanvas.width  = drawCanvas.width  = st.imgW;
+    mainCanvas.height = drawCanvas.height = st.imgH;
+    annSvg.setAttribute('viewBox', `0 0 ${st.imgW} ${st.imgH}`);
+    annSvg.setAttribute('width', st.imgW);
+    annSvg.setAttribute('height', st.imgH);
+    mainCtx.clearRect(0, 0, st.imgW, st.imgH);
+    mainCtx.drawImage(image, 0, 0);
+    document.getElementById('img-filename').textContent = name;
+    document.getElementById('img-dims').textContent = `${st.imgW}×${st.imgH}`;
+    updateMetaDisplay(metadata || {});
+    resetZoom();
+    renderAnnotations();
+    renderAnnPanel();
+  };
+  image.src = url;
+}
+
+function navigate(dir) { goTo(st.currentIndex + dir); }
+
+// "Go to page" box: jump straight to an image number (1-based), like a PDF viewer.
+function goToInputCommit() {
+  const el = document.getElementById('goto-input');
+  const total = st.images.length;
+  let n = parseInt(el.value, 10);
+  if (!total || isNaN(n)) { el.value = st.currentIndex + 1; return; }
+  n = Math.max(1, Math.min(n, total));
+  el.value = n;
+  if (n - 1 !== st.currentIndex) goTo(n - 1);
+}
+
+// ══════════════════════════════════════════════════════════
+// SAVE ANNOTATIONS TO SERVER (full replace of the sidecar)
+// ══════════════════════════════════════════════════════════
+let autosaveTimer = null;
+let editSeq = 0;
+
+// Mark the current image dirty and schedule a debounced autosave (~1s idle).
+function markDirty() {
+  st.dirty = true; editSeq++;
+  if (autosaveTimer) clearTimeout(autosaveTimer);
+  autosaveTimer = setTimeout(() => { autosaveTimer = null; if (st.dirty) saveCurrentAnnotations(); }, 1000);
+}
+
+async function saveCurrentAnnotations() {
+  if (autosaveTimer) { clearTimeout(autosaveTimer); autosaveTimer = null; }
+  const img = st.images[st.currentIndex];
+  if (!img) return;
+  const seq = editSeq;   // snapshot; clear dirty only if nothing changed during the write
+  try {
+    await api(`/image/${img.id}/annotations/save/`, 'POST', {
+      width: st.imgW, height: st.imgH,
+      annotations: st.annotations.map(a => ({
+        id: a.id, label: a.label, color: a.color,
+        geometry: a.geometry, source: a.source,
+        data: normalizeOut(a.geometry, a.data),
+      })),
+    });
+    if (seq === editSeq) st.dirty = false;
+    img.annotated = st.annotations.length > 0;
+    renderFilmstrip();
+  } catch(e) { console.error('Save failed', e); showToast('Erro ao salvar', 'error'); }
+}
+
+// ══════════════════════════════════════════════════════════
+// ZOOM & PAN (CSS transform, cursor-anchored)
+// ══════════════════════════════════════════════════════════
+function applyView() {
+  container.style.transform = `translate(${st.panX}px,${st.panY}px) scale(${st.zoom})`;
+  container.style.width  = st.imgW + 'px';
+  container.style.height = st.imgH + 'px';
+  const pct = Math.round(st.zoom * 100) + '%';
+  document.getElementById('zoom-val-top').textContent  = pct;
+  document.getElementById('zoom-val-side').textContent = pct;
+  renderAnnotations();   // handle sizes track zoom
+}
+
+function changeZoom(d) {
+  // Zoom around the wrapper center
+  const r = wrapper.getBoundingClientRect();
+  zoomAt(st.zoom + d, r.width/2, r.height/2);
+}
+
+function zoomAt(newZoom, wx, wy) {
+  newZoom = Math.max(0.03, Math.min(16, newZoom));
+  // image coord under (wx,wy) before zoom
+  const ix = (wx - st.panX) / st.zoom;
+  const iy = (wy - st.panY) / st.zoom;
+  st.zoom = newZoom;
+  st.panX = wx - ix * st.zoom;
+  st.panY = wy - iy * st.zoom;
+  applyView();
+}
+
+function resetZoom() {
+  const w = wrapper.clientWidth, h = wrapper.clientHeight;
+  if (!st.imgW) { st.zoom = 1; st.panX = 0; st.panY = 0; applyView(); return; }
+  st.zoom = Math.min((w - 40) / st.imgW, (h - 40) / st.imgH, 1) || 1;
+  st.panX = (w - st.imgW * st.zoom) / 2;
+  st.panY = (h - st.imgH * st.zoom) / 2;
+  applyView();
+}
+
+wrapper.addEventListener('wheel', e => {
+  e.preventDefault();
+  const r = wrapper.getBoundingClientRect();
+  const factor = e.deltaY < 0 ? 1.12 : 1/1.12;
+  zoomAt(st.zoom * factor, e.clientX - r.left, e.clientY - r.top);
+}, {passive:false});
+
+// ══════════════════════════════════════════════════════════
+// COORDINATES
+// ══════════════════════════════════════════════════════════
+function canvasPoint(e) {
+  const r = wrapper.getBoundingClientRect();
+  return {
+    x: Math.max(0, Math.min(st.imgW, (e.clientX - r.left - st.panX) / st.zoom)),
+    y: Math.max(0, Math.min(st.imgH, (e.clientY - r.top  - st.panY) / st.zoom)),
+  };
+}
+
+// ══════════════════════════════════════════════════════════
+// POINTER EVENTS (on wrapper; container is transformed)
+// ══════════════════════════════════════════════════════════
+function startPan(e) {
+  st.panning = true; st.panStart = {x:e.clientX, y:e.clientY, panX:st.panX, panY:st.panY};
+  wrapper.style.cursor = 'grabbing';
+}
+
+wrapper.addEventListener('mousedown', e => {
+  // Pan: middle mouse button, or space held (temporary override in any tool)
+  if (e.button === 1 || st.spaceHeld) {
+    e.preventDefault();
+    startPan(e);
+    return;
+  }
+  if (e.button !== 0) return;
+  const p = canvasPoint(e);
+  // AJUSTAR: click on a region edits it; click on empty space pans (startDragOrSelect decides).
+  if (st.tool === 'select')  startDragOrSelect(e, p);
+  else if (st.tool === 'rect' || st.tool === 'ellipse') startShape(p);
+  else if (st.tool === 'polygon') addPolyPoint(p);
+  else if (st.tool === 'freehand') startFreehand(p);
+  else if (st.tool === 'halo') startHalo(p);
+  else if (st.tool === 'clone') cloneAnnotationAt(p);
+});
+
+window.addEventListener('mousemove', e => {
+  if (st.panning) {
+    st.panX = st.panStart.panX + (e.clientX - st.panStart.x);
+    st.panY = st.panStart.panY + (e.clientY - st.panStart.y);
+    applyView();
+    return;
+  }
+  const p = canvasPoint(e);
+  if (st.tool === 'select' && st.resizing) { resizeMove(p); return; }
+  if (st.tool === 'select' && st.dragging) { moveDrag(p); return; }
+  if ((st.tool === 'rect' || st.tool === 'ellipse') && st.drawing) updateShapePreview(p);
+  if (st.tool === 'polygon') { st.polyMousePos = p; drawPolyPreview(); }
+  if (st.tool === 'freehand' && st.freeDrawing) extendFreehand(p);
+  if (st.tool === 'halo' && st.haloCenter) updateHalo(p);
+  if (st.tool === 'select' && !st.spaceHeld) {
+    const sel = getSelected();
+    const onHandle = sel && handleAtPoint(sel, p);
+    wrapper.style.cursor = onHandle ? 'crosshair' : (annAtPoint(p) ? 'move' : 'grab');
+  }
+});
+
+window.addEventListener('mouseup', e => {
+  if (st.panning) { st.panning = false; wrapper.style.cursor = cursorForTool(); return; }
+  if (st.tool === 'select') endDrag();
+  else if ((st.tool === 'rect' || st.tool === 'ellipse') && st.drawing) finishShape(canvasPoint(e));
+  else if (st.tool === 'freehand' && st.freeDrawing) finishFreehand();
+  else if (st.tool === 'halo' && st.haloCenter) finishHalo();
+});
+
+wrapper.addEventListener('dblclick', e => {
+  if (st.tool === 'polygon' && st.polyPoints.length >= 3) finishPolygon();
+});
+
+// ══════════════════════════════════════════════════════════
+// SELECT / DRAG / RESIZE
+// ══════════════════════════════════════════════════════════
+let dragMoved = false;
+
+function getSelected() { return st.annotations.find(a => a.id === st.selectedAnn); }
+
+function annAtPoint(p) {
+  for (let i = st.annotations.length - 1; i >= 0; i--) {
+    const a = st.annotations[i], d = a.data;
+    if (a.geometry === 'bbox' && p.x >= d.x && p.x <= d.x+d.w && p.y >= d.y && p.y <= d.y+d.h) return a;
+    if (a.geometry === 'ellipse') { const dx=(p.x-d.cx)/(d.rx||1), dy=(p.y-d.cy)/(d.ry||1); if(dx*dx+dy*dy<=1) return a; }
+    if (a.geometry === 'polygon' && pointInPolygon(p, d.points)) return a;
+  }
+  return null;
+}
+function pointInPolygon(pt, pts) {
+  let inside = false;
+  for (let i=0, j=pts.length-1; i<pts.length; j=i++) {
+    const xi=pts[i].x,yi=pts[i].y,xj=pts[j].x,yj=pts[j].y;
+    if (((yi>pt.y)!==(yj>pt.y))&&(pt.x<(xj-xi)*(pt.y-yi)/(yj-yi)+xi)) inside=!inside;
+  }
+  return inside;
+}
+
+// Handle points for the currently selected annotation, in image coords
+function handlePoints(a) {
+  const d = a.data;
+  if (a.geometry === 'bbox') return [
+    {name:'nw',x:d.x,y:d.y},{name:'ne',x:d.x+d.w,y:d.y},
+    {name:'sw',x:d.x,y:d.y+d.h},{name:'se',x:d.x+d.w,y:d.y+d.h},
+  ];
+  if (a.geometry === 'ellipse') return [
+    {name:'e',x:d.cx+d.rx,y:d.cy},{name:'w',x:d.cx-d.rx,y:d.cy},
+    {name:'n',x:d.cx,y:d.cy-d.ry},{name:'s',x:d.cx,y:d.cy+d.ry},
+  ];
+  if (a.geometry === 'polygon') return d.points.map((p,i)=>({name:'v'+i,x:p.x,y:p.y}));
+  return [];
+}
+function handleAtPoint(a, p) {
+  const tol = 8 / st.zoom;
+  for (const h of handlePoints(a)) {
+    if (Math.abs(p.x-h.x) <= tol && Math.abs(p.y-h.y) <= tol) return h.name;
+  }
+  return null;
+}
+
+function startDragOrSelect(e, p) {
+  dragMoved = false;
+  const sel = getSelected();
+  if (sel) {
+    const h = handleAtPoint(sel, p);
+    if (h) {
+      st.resizing = {id: sel.id, handle: h};
+      st.dragSnap = JSON.parse(JSON.stringify(sel.data));
+      st.dragStart = {x:p.x, y:p.y};
+      return;
+    }
+  }
+  const hit = annAtPoint(p);
+  if (hit) {
+    st.dragging = true; st.dragAnnId = hit.id; st.dragStart = {x:p.x, y:p.y};
+    st.dragSnap = JSON.parse(JSON.stringify(hit.data));
+    st.selectedAnn = hit.id;
+    renderAnnotations(); renderAnnPanel();
+  } else {
+    // Empty space in AJUSTAR: deselect and pan the view instead of dragging nothing.
+    st.selectedAnn = null;
+    renderAnnotations(); renderAnnPanel();
+    startPan(e);
+  }
+}
+
+function moveDrag(p) {
+  const dx = p.x - st.dragStart.x, dy = p.y - st.dragStart.y;
+  if (Math.abs(dx) > 2 || Math.abs(dy) > 2) dragMoved = true;
+  const ann = st.annotations.find(a => a.id === st.dragAnnId);
+  if (!ann) return;
+  const s = st.dragSnap, d = ann.data;
+  if (ann.geometry === 'bbox') {
+    d.x = clamp(s.x + dx, 0, st.imgW - d.w);
+    d.y = clamp(s.y + dy, 0, st.imgH - d.h);
+  } else if (ann.geometry === 'ellipse') {
+    d.cx = clamp(s.cx + dx, d.rx, st.imgW - d.rx);
+    d.cy = clamp(s.cy + dy, d.ry, st.imgH - d.ry);
+  } else if (ann.geometry === 'polygon') {
+    d.points = s.points.map(pt => ({x: clamp(pt.x+dx,0,st.imgW), y: clamp(pt.y+dy,0,st.imgH)}));
+  }
+  markDirty();
+  renderAnnotations(); renderAnnPanel();
+}
+
+function resizeMove(p) {
+  const ann = st.annotations.find(a => a.id === st.resizing.id);
+  if (!ann) return;
+  dragMoved = true;
+  const d = ann.data, s = st.dragSnap, h = st.resizing.handle;
+  if (ann.geometry === 'bbox') {
+    // opposite corner stays fixed
+    const fixed = {
+      nw:{x:s.x+s.w, y:s.y+s.h}, ne:{x:s.x, y:s.y+s.h},
+      sw:{x:s.x+s.w, y:s.y},     se:{x:s.x, y:s.y},
+    }[h];
+    const nx = clamp(p.x,0,st.imgW), ny = clamp(p.y,0,st.imgH);
+    d.x = Math.min(fixed.x, nx); d.y = Math.min(fixed.y, ny);
+    d.w = Math.max(4, Math.abs(fixed.x - nx)); d.h = Math.max(4, Math.abs(fixed.y - ny));
+  } else if (ann.geometry === 'ellipse') {
+    if (h === 'e' || h === 'w') d.rx = Math.max(3, Math.abs(p.x - d.cx));
+    if (h === 'n' || h === 's') d.ry = Math.max(3, Math.abs(p.y - d.cy));
+  } else if (ann.geometry === 'polygon') {
+    const i = parseInt(h.slice(1));
+    d.points[i] = {x: clamp(p.x,0,st.imgW), y: clamp(p.y,0,st.imgH)};
+  }
+  markDirty();
+  renderAnnotations(); renderAnnPanel();
+}
+
+function endDrag() {
+  if (st.resizing) { st.resizing = null; return; }
+  if (st.dragging) {
+    const annId = st.dragAnnId;
+    st.dragging = false; st.dragAnnId = null;
+    if (!dragMoved && annId != null) openTagModal(annId);   // click w/o drag = relabel
+  }
+}
+
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+// ══════════════════════════════════════════════════════════
+// CLONE TOOL — stamp the nearest annotation, recentered at the click
+// ══════════════════════════════════════════════════════════
+function annCenter(a) {
+  const d = a.data;
+  if (a.geometry === 'ellipse') return {x: d.cx||0, y: d.cy||0};
+  if (a.geometry === 'bbox')    return {x: (d.x||0)+(d.w||0)/2, y: (d.y||0)+(d.h||0)/2};
+  if (a.geometry === 'polygon' && d.points?.length) {
+    return {
+      x: d.points.reduce((s,p)=>s+p.x,0)/d.points.length,
+      y: d.points.reduce((s,p)=>s+p.y,0)/d.points.length,
+    };
+  }
+  return {x:0,y:0};
+}
+function nearestAnnotation(p) {
+  let best = null, bestD2 = Infinity;
+  for (const a of st.annotations) {
+    const c = annCenter(a);
+    const d2 = (c.x-p.x)**2 + (c.y-p.y)**2;
+    if (d2 < bestD2) { bestD2 = d2; best = a; }
+  }
+  return best;
+}
+function cloneAnnotationAt(p) {
+  const src = nearestAnnotation(p);
+  if (!src) { showToast('Nenhuma anotação nesta imagem para clonar — desenhe uma primeiro', 'error'); return; }
+  const data = JSON.parse(JSON.stringify(src.data));
+  if (src.geometry === 'bbox') {
+    data.x = clamp(p.x - data.w/2, 0, Math.max(0, st.imgW - data.w));
+    data.y = clamp(p.y - data.h/2, 0, Math.max(0, st.imgH - data.h));
+  } else if (src.geometry === 'ellipse') {
+    data.cx = clamp(p.x, data.rx, Math.max(data.rx, st.imgW - data.rx));
+    data.cy = clamp(p.y, data.ry, Math.max(data.ry, st.imgH - data.ry));
+  } else if (src.geometry === 'polygon') {
+    const c = annCenter(src);
+    const dx = p.x - c.x, dy = p.y - c.y;
+    data.points = data.points.map(pt => ({x: clamp(pt.x+dx,0,st.imgW), y: clamp(pt.y+dy,0,st.imgH)}));
+  }
+  const clone = {
+    id: genId(), label: src.label, color: src.color,
+    geometry: src.geometry, source: 'manual', data,
+  };
+  st.annotations.push(clone);
+  st.selectedAnn = clone.id;
+  markDirty();
+  renderAnnotations(); renderAnnPanel(); renderTagList();
+  showToast(`✓ "${src.label}" clonada`, 'success');
+}
+
+// 1-based inclusive image range → list of image ids (shared by detect & label sets)
+function rangeIds(fromElId, toElId) {
+  const total = st.images.length;
+  let from = parseInt(document.getElementById(fromElId).value) || 1;
+  let to   = parseInt(document.getElementById(toElId).value)   || total;
+  from = clamp(from, 1, total); to = clamp(to, 1, total);
+  if (from > to) [from, to] = [to, from];
+  return st.images.slice(from - 1, to).map(i => i.id);
+}
+
+// ══════════════════════════════════════════════════════════
+// RECT / ELLIPSE DRAW
+// ══════════════════════════════════════════════════════════
+function startShape(p) { st.drawing = true; st.drawStart = p; }
+function updateShapePreview(p) {
+  const a = st.drawStart, b = p;
+  const x=Math.min(a.x,b.x), y=Math.min(a.y,b.y), w=Math.abs(b.x-a.x), h=Math.abs(b.y-a.y);
+  drawCtx.clearRect(0,0,drawCanvas.width,drawCanvas.height);
+  drawCtx.save();
+  drawCtx.strokeStyle='rgba(0,229,195,.9)'; drawCtx.lineWidth=Math.max(1,2/st.zoom);
+  drawCtx.fillStyle='rgba(0,229,195,.07)'; drawCtx.setLineDash([6/st.zoom,3/st.zoom]);
+  if (st.tool === 'rect') {
+    drawCtx.beginPath(); drawCtx.rect(x,y,w,h); drawCtx.fill(); drawCtx.stroke();
+  } else {
+    drawCtx.beginPath(); drawCtx.ellipse((a.x+b.x)/2,(a.y+b.y)/2,w/2||1,h/2||1,0,0,Math.PI*2);
+    drawCtx.fill(); drawCtx.stroke();
+  }
+  drawCtx.restore();
+}
+function finishShape(p) {
+  if (!st.drawing) return; st.drawing = false;
+  drawCtx.clearRect(0,0,drawCanvas.width,drawCanvas.height);
+  const a=st.drawStart, b=p;
+  const x=Math.min(a.x,b.x), y=Math.min(a.y,b.y), w=Math.abs(b.x-a.x), h=Math.abs(b.y-a.y);
+  if (w<4||h<4) return;
+  if (st.tool === 'rect') st.pendingShape = {geometry:'bbox', data:{x,y,w,h}};
+  else                    st.pendingShape = {geometry:'ellipse', data:{cx:(a.x+b.x)/2,cy:(a.y+b.y)/2,rx:w/2,ry:h/2,angle:0}};
+  openTagModal();
+}
+
+// ══════════════════════════════════════════════════════════
+// POLYGON DRAW
+// ══════════════════════════════════════════════════════════
+function addPolyPoint(p) { st.polyPoints.push(p); drawPolyPreview(); }
+function drawPolyPreview() {
+  drawCtx.clearRect(0,0,drawCanvas.width,drawCanvas.height);
+  const pts=st.polyPoints, z=st.zoom, m=st.polyMousePos;
+  if (!pts.length) return;
+  drawCtx.save();
+  drawCtx.strokeStyle='rgba(0,229,195,.9)'; drawCtx.fillStyle='rgba(0,229,195,.07)'; drawCtx.lineWidth=Math.max(1,2/z); drawCtx.setLineDash([]);
+  drawCtx.beginPath(); drawCtx.moveTo(pts[0].x,pts[0].y);
+  pts.forEach((p,i)=>{if(i>0)drawCtx.lineTo(p.x,p.y);}); if(m)drawCtx.lineTo(m.x,m.y);
+  drawCtx.closePath(); drawCtx.fill();
+  drawCtx.beginPath(); drawCtx.moveTo(pts[0].x,pts[0].y);
+  pts.forEach((p,i)=>{if(i>0)drawCtx.lineTo(p.x,p.y);}); if(m)drawCtx.lineTo(m.x,m.y); drawCtx.stroke();
+  drawCtx.setLineDash([]);
+  pts.forEach((p,i)=>{drawCtx.beginPath();drawCtx.arc(p.x,p.y,4/z,0,Math.PI*2);drawCtx.fillStyle=i===0?'#ff6b35':'#00e5c3';drawCtx.fill();});
+  drawCtx.restore();
+}
+function finishPolygon() {
+  if (st.polyPoints.length < 3) return;
+  st.pendingShape = {geometry:'polygon', data:{points:st.polyPoints.map(p=>({x:p.x,y:p.y}))}};
+  cancelPolygon(); openTagModal();
+}
+function cancelPolygon() {
+  st.polyPoints=[]; st.polyMousePos=null;
+  drawCtx.clearRect(0,0,drawCanvas.width,drawCanvas.height);
+  hintBar.classList.remove('visible');
+}
+
+// ══════════════════════════════════════════════════════════
+// HALO — centro vem do disco, você dá só o raio
+// ══════════════════════════════════════════════════════════
+// O halo é concêntrico ao disco que o produziu (a droga difunde igual em toda
+// direção), e o disco já está anotado com precisão. Então o centro não precisa
+// ser fornecido de novo: o clique se prende ao disco mais próximo e o arrasto
+// define apenas o raio. Medido no acervo anotado à mão, 92% dos halos ficam a
+// menos de 10% de um círculo perfeito — daí rx = ry. Os poucos que não são,
+// se ajustam depois com AJUSTAR.
+//
+// Isto NÃO é pré-anotação: a máquina só entrega o centro, que ela acerta a
+// 99,9%. O raio — a parte que a detecção de halo erra — continua sendo seu.
+
+// Grafia padrão só para projeto novo. O rótulo real vem de haloTagName().
+const HALO_LABEL_DEFAULT = 'halo';
+
+/**
+ * Nome do rótulo de halo COM A GRAFIA QUE O PROJETO JÁ USA.
+ *
+ * O backend é indiferente à caixa (`derive_role` faz `.lower()`), mas o
+ * editor não é: `colorFor` e `ensureTag` casam por igualdade exata, então
+ * gravar 'halo' num projeto que já tem 'Halo' cria um segundo rótulo, com
+ * outra cor, e parte dos halos passa a viver sob cada um. Por isso a grafia
+ * existente vence; a constante só decide o caso de projeto novo.
+ */
+function haloTagName() {
+  const existente = st.tags.find(t => (t.name || '').trim().toLowerCase() === HALO_LABEL_DEFAULT);
+  return existente ? existente.name : HALO_LABEL_DEFAULT;
+}
+// Distância máxima, em px da imagem, para o clique se prender a um disco.
+const HALO_SNAP_PX = 55;
+// Abaixo disto o arrasto foi um clique acidental.
+const HALO_MIN_R = 4;
+
+function nearestDiscCenter(p) {
+  let best = null, bestD = HALO_SNAP_PX;
+  for (const a of st.annotations) {
+    if ((a.label || '').trim().toLowerCase() === HALO_LABEL_DEFAULT) continue;
+    const d = a.data;
+    let cx, cy;
+    if (a.geometry === 'ellipse')   { cx = d.cx; cy = d.cy; }
+    else if (a.geometry === 'bbox') { cx = d.x + d.w/2; cy = d.y + d.h/2; }
+    else continue;
+    const dist = Math.hypot(p.x - cx, p.y - cy);
+    if (dist < bestD) { bestD = dist; best = {x: cx, y: cy}; }
+  }
+  return best;
+}
+
+function startHalo(p) {
+  const snap = nearestDiscCenter(p);
+  st.haloCenter  = snap || {x: p.x, y: p.y};
+  st.haloSnapped = !!snap;
+  st.haloR = 0;
+}
+
+function updateHalo(p) {
+  const c = st.haloCenter;
+  st.haloR = Math.hypot(p.x - c.x, p.y - c.y);
+  drawHaloPreview();
+}
+
+function drawHaloPreview() {
+  const c = st.haloCenter, r = st.haloR, z = st.zoom;
+  drawCtx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
+  drawCtx.save();
+  drawCtx.lineWidth = Math.max(1, 2/z);
+  if (r >= HALO_MIN_R) {
+    drawCtx.strokeStyle = 'rgba(0,229,195,.9)';
+    drawCtx.fillStyle   = 'rgba(0,229,195,.07)';
+    drawCtx.beginPath(); drawCtx.arc(c.x, c.y, r, 0, Math.PI*2);
+    drawCtx.fill(); drawCtx.stroke();
+  }
+  // O centro fica marcado: verde = preso a um disco, laranja = solto.
+  drawCtx.strokeStyle = st.haloSnapped ? '#00e5c3' : '#ff6b35';
+  const k = 5/z;
+  drawCtx.beginPath();
+  drawCtx.moveTo(c.x-k, c.y); drawCtx.lineTo(c.x+k, c.y);
+  drawCtx.moveTo(c.x, c.y-k); drawCtx.lineTo(c.x, c.y+k);
+  drawCtx.stroke();
+  // Diâmetro em pixels enquanto arrasta. O projeto não guarda escala, então
+  // não dá para mostrar mm; o px ainda ajuda a manter a mão consistente entre
+  // uma placa e a seguinte, que é o que limita o modelo lá na frente.
+  if (r >= HALO_MIN_R) {
+    drawCtx.fillStyle = '#00e5c3';
+    drawCtx.font = `${Math.round(12/z)}px 'DM Mono', monospace`;
+    drawCtx.fillText(Math.round(2*r) + ' px', c.x + r + 6/z, c.y);
+  }
+  drawCtx.restore();
+}
+
+function finishHalo() {
+  const c = st.haloCenter, r = st.haloR;
+  st.haloCenter = null; st.haloR = 0; st.haloSnapped = false;
+  drawCtx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
+  if (!c || r < HALO_MIN_R) return;
+  // Sem modal: a ferramenta existe para uma etiqueta só.
+  const label = haloTagName();
+  st.annotations.push({
+    id: genId(), label, color: colorFor(label),
+    geometry: 'ellipse', source: 'manual',
+    data: {cx: c.x, cy: c.y, rx: r, ry: r, angle: 0},
+  });
+  markDirty(); renderAnnotations();
+}
+
+function cancelHalo() {
+  st.haloCenter = null; st.haloR = 0; st.haloSnapped = false;
+  drawCtx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
+}
+
+// ══════════════════════════════════════════════════════════
+// FREEHAND (LAÇO) — traço livre com o mouse, vira um polygon
+// ══════════════════════════════════════════════════════════
+// O halo de inibição raramente é um círculo: tem alongamentos e reentrâncias
+// na borda que uma elipse não representa. O laço captura o traço bruto do
+// mouse e o reduz a um polígono — mesma geometria que a ferramenta POLÍGONO
+// já grava, então armazenamento, AJUSTAR, CLONAR e export vêm de graça.
+
+// Espaçamento mínimo entre pontos capturados, em pixels de TELA: a densidade
+// do traço acompanha o que a mão consegue controlar, não o zoom.
+const FREEHAND_MIN_STEP_SCREEN = 1.5;
+// Tolerância do simplificador, também em pixels de tela — descarta tremor do
+// mouse sem cortar alongamento real da borda.
+const FREEHAND_SIMPLIFY_SCREEN = 1.0;
+// Um traço menor que isto (em px² da imagem) é clique acidental, não região.
+const FREEHAND_MIN_AREA = 25;
+
+function startFreehand(p) {
+  st.freeDrawing = true;
+  st.freePoints = [p];
+}
+
+function extendFreehand(p) {
+  const pts = st.freePoints;
+  const last = pts[pts.length - 1];
+  const minStep = FREEHAND_MIN_STEP_SCREEN / st.zoom;
+  if (Math.hypot(p.x - last.x, p.y - last.y) < minStep) return;
+  pts.push(p);
+  drawFreehandPreview();
+}
+
+function drawFreehandPreview() {
+  const pts = st.freePoints, z = st.zoom;
+  drawCtx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
+  if (pts.length < 2) return;
+  drawCtx.save();
+  drawCtx.strokeStyle = 'rgba(0,229,195,.9)';
+  drawCtx.fillStyle   = 'rgba(0,229,195,.07)';
+  drawCtx.lineWidth   = Math.max(1, 2 / z);
+  drawCtx.lineJoin = drawCtx.lineCap = 'round';
+  drawCtx.beginPath();
+  drawCtx.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < pts.length; i++) drawCtx.lineTo(pts[i].x, pts[i].y);
+  drawCtx.closePath();
+  drawCtx.fill();
+  drawCtx.stroke();
+  // O ponto de partida fica marcado: é para onde o traço vai fechar sozinho.
+  drawCtx.beginPath();
+  drawCtx.arc(pts[0].x, pts[0].y, 4 / z, 0, Math.PI * 2);
+  drawCtx.fillStyle = '#ff6b35';
+  drawCtx.fill();
+  drawCtx.restore();
+}
+
+/**
+ * Ramer–Douglas–Peucker. Mantém os vértices que carregam forma e joga fora os
+ * que só repetem a reta anterior — é o que distingue um alongamento do halo
+ * (fica) de tremor de mão (sai).
+ */
+function simplifyPath(pts, eps) {
+  if (pts.length < 3) return pts.slice();
+  const keep = new Array(pts.length).fill(false);
+  keep[0] = keep[pts.length - 1] = true;
+  const stack = [[0, pts.length - 1]];
+  while (stack.length) {
+    const [i, j] = stack.pop();
+    if (j <= i + 1) continue;
+    const ax = pts[i].x, ay = pts[i].y;
+    const dx = pts[j].x - ax, dy = pts[j].y - ay;
+    const len = Math.hypot(dx, dy) || 1;
+    let maxD = -1, idx = -1;
+    for (let k = i + 1; k < j; k++) {
+      const d = Math.abs((pts[k].x - ax) * dy - (pts[k].y - ay) * dx) / len;
+      if (d > maxD) { maxD = d; idx = k; }
+    }
+    if (maxD > eps && idx > 0) { keep[idx] = true; stack.push([i, idx], [idx, j]); }
+  }
+  return pts.filter((_, i) => keep[i]);
+}
+
+function polygonArea(pts) {
+  let a = 0;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    a += (pts[j].x + pts[i].x) * (pts[j].y - pts[i].y);
+  }
+  return Math.abs(a / 2);
+}
+
+function finishFreehand() {
+  if (!st.freeDrawing) return;
+  st.freeDrawing = false;
+  drawCtx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
+
+  const simplified = simplifyPath(st.freePoints, FREEHAND_SIMPLIFY_SCREEN / st.zoom);
+  st.freePoints = [];
+  if (simplified.length < 3 || polygonArea(simplified) < FREEHAND_MIN_AREA) return;
+
+  st.pendingShape = {geometry: 'polygon', data: {points: simplified.map(p => ({x: p.x, y: p.y}))}};
+  openTagModal();
+}
+
+function cancelFreehand() {
+  st.freeDrawing = false;
+  st.freePoints = [];
+  drawCtx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
+}
+
+// ══════════════════════════════════════════════════════════
+// TOOL SELECTION
+// ══════════════════════════════════════════════════════════
+function cursorForTool() {
+  if (st.spaceHeld) return 'grab';
+  // AJUSTAR's precise cursor (move/crosshair/grab) is set live by the mousemove
+  // hover check; 'grab' here is just the resting/default state for the tool.
+  if (st.tool === 'select') return 'grab';
+  if (st.tool === 'clone') return 'copy';
+  return 'crosshair';
+}
+const TOOL_HINTS = {
+  polygon:  'Clique para adicionar pontos &nbsp;·&nbsp; <kbd>Enter</kbd> ou duplo-clique para fechar &nbsp;·&nbsp; <kbd>Esc</kbd> para cancelar',
+  freehand: 'Segure o botão e contorne a região &nbsp;·&nbsp; solte para fechar &nbsp;·&nbsp; <kbd>Esc</kbd> para cancelar',
+  halo:     'Clique no disco e arraste até a borda do halo &nbsp;·&nbsp; centro <span style="color:#00e5c3">verde</span> = preso ao disco, <span style="color:#ff6b35">laranja</span> = solto &nbsp;·&nbsp; rotulado <kbd>halo</kbd> sem perguntar',
+};
+function setTool(t) {
+  if (st.tool==='polygon'&&t!=='polygon') cancelPolygon();
+  if (st.tool==='freehand'&&t!=='freehand') cancelFreehand();
+  if (st.tool==='halo'&&t!=='halo') cancelHalo();
+  if (t==='halo') ensureTag(haloTagName());
+  st.tool = t;
+  document.querySelectorAll('.tool-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById(`tool-${t}`).classList.add('active');
+  wrapper.style.cursor = cursorForTool();
+  if (TOOL_HINTS[t]) hintBar.innerHTML = TOOL_HINTS[t];
+  hintBar.classList.toggle('visible', !!TOOL_HINTS[t]);
+  renderAnnotations();
+}
+
+// ══════════════════════════════════════════════════════════
+// TAGS
+// ══════════════════════════════════════════════════════════
+async function addTagUI() {
+  const input = document.getElementById('new-tag-input');
+  const name = input.value.trim();
+  if (!name) return;
+  const color = TAG_COLORS[st.tags.length % TAG_COLORS.length];
+  try {
+    const data = await api(`/project/${PROJECT_ID}/tags/create/`, 'POST', {name, color});
+    if (!st.tags.find(t=>t.id===data.id)) st.tags.push(data);
+    input.value = '';
+    renderTagList(); populateHoughTagSelect();
+  } catch(e) { showToast('Erro ao criar rótulo', 'error'); }
+}
+
+async function deleteTagUI(tagId) {
+  try {
+    await api(`/tag/${tagId}/delete/`, 'POST');
+    st.tags = st.tags.filter(t => t.id !== tagId);
+    renderTagList(); populateHoughTagSelect();
+  } catch(e) { showToast('Erro ao deletar rótulo', 'error'); }
+}
+
+function selectTag(i) { st.currentTagIdx = i; renderTagList(); }
+
+function renderTagList() {
+  const list = document.getElementById('tag-list');
+  list.innerHTML = st.tags.map((t,i) => `
+    <div class="tag-item ${st.currentTagIdx===i?'active':''}" onclick="selectTag(${i})">
+      <div class="tag-color-dot" style="background:${t.color}"></div>
+      <span class="tag-name">${t.name}</span>
+      <span class="tag-count">${countTagAnns(t.name)}</span>
+      <button class="tag-del-btn" onclick="event.stopPropagation();deleteTagUI(${t.id})">×</button>
+    </div>`).join('');
+}
+function countTagAnns(name) { return st.annotations.filter(a => a.label === name).length; }
+
+// ══════════════════════════════════════════════════════════
+// TAG MODAL (new annotation OR relabel existing)
+// ══════════════════════════════════════════════════════════
+let selectedPickTag = null;
+let relabelAnnId = null;   // when set, the modal relabels an existing annotation
+
+function openTagModal(annId=null) {
+  relabelAnnId = annId;
+  if (annId != null) {
+    const ann = st.annotations.find(a => a.id === annId);
+    selectedPickTag = ann ? ann.label : null;
+  } else {
+    selectedPickTag = st.currentTagIdx !== null ? st.tags[st.currentTagIdx]?.name : null;
+  }
+  document.getElementById('tag-picker-grid').innerHTML = st.tags.map(t => `
+    <button class="tag-pick-btn ${selectedPickTag===t.name?'selected':''}"
+      style="background:${t.color}" onclick="pickTag('${t.name.replace(/'/g,"\\'")}',this)">${t.name}</button>`).join('');
+  document.getElementById('tagmodal-new-input').value = '';
+  document.getElementById('tag-modal').classList.remove('hidden');
+}
+function pickTag(name, el) {
+  selectedPickTag = name;
+  document.querySelectorAll('.tag-pick-btn').forEach(b=>b.classList.remove('selected'));
+  el.classList.add('selected');
+}
+function cancelAnnotation() {
+  st.pendingShape = null; selectedPickTag = null; relabelAnnId = null;
+  document.getElementById('tag-modal').classList.add('hidden');
+}
+function colorFor(label) {
+  const t = st.tags.find(t=>t.name===label);
+  return t ? t.color : TAG_COLORS[st.tags.length % TAG_COLORS.length];
+}
+async function ensureTag(name) {
+  let tag = st.tags.find(t => t.name === name);
+  if (tag) return tag;
+  const color = TAG_COLORS[st.tags.length % TAG_COLORS.length];
+  try {
+    tag = await api(`/project/${PROJECT_ID}/tags/create/`, 'POST', {name, color});
+    st.tags.push(tag); renderTagList(); populateHoughTagSelect();
+  } catch(e) { tag = {name, color}; }
+  return tag;
+}
+async function confirmAnnotationNew() {
+  const name = document.getElementById('tagmodal-new-input').value.trim();
+  if (!name) return;
+  await ensureTag(name);
+  selectedPickTag = name;
+  confirmAnnotation();
+}
+async function confirmAnnotation() {
+  if (!selectedPickTag) return;
+  const color = colorFor(selectedPickTag);
+  if (relabelAnnId != null) {
+    const ann = st.annotations.find(a => a.id === relabelAnnId);
+    if (ann) { ann.label = selectedPickTag; ann.color = color; }
+  } else if (st.pendingShape) {
+    st.annotations.push({
+      id: genId(), label: selectedPickTag, color,
+      geometry: st.pendingShape.geometry, source: 'manual', data: st.pendingShape.data,
+    });
+  }
+  document.getElementById('tag-modal').classList.add('hidden');
+  st.pendingShape = null; selectedPickTag = null; relabelAnnId = null; markDirty();
+  renderAnnotations(); renderAnnPanel(); renderTagList();
+}
+
+// ══════════════════════════════════════════════════════════
+// RENDER ANNOTATIONS (SVG)
+// ══════════════════════════════════════════════════════════
+function renderAnnotations() {
+  const anns = st.annotations;
+  document.getElementById('ann-count-bar').textContent = `${anns.length} anotaç${anns.length===1?'ão':'ões'}`;
+  const hs = 6 / st.zoom;   // handle half-size in image units
+  let html = anns.map(a => {
+    const d = a.data, sel = st.selectedAnn === a.id, sw = sel ? 2.5 : 1.5;
+    const dash = a.source === 'auto' ? 'stroke-dasharray="6 3"' : '';
+    let shape = '', lx = 0, ly = 0;
+    if (a.geometry === 'bbox') {
+      shape = `<rect x="${d.x}" y="${d.y}" width="${d.w}" height="${d.h}"
+        fill="${a.color}22" stroke="${a.color}" stroke-width="${sw}" rx="2" ${dash}
+        style="vector-effect:non-scaling-stroke"/>`;
+      lx=d.x; ly=d.y;
+    } else if (a.geometry === 'ellipse') {
+      const rot = d.angle ? `transform="rotate(${d.angle} ${d.cx} ${d.cy})"` : '';
+      shape = `<ellipse cx="${d.cx}" cy="${d.cy}" rx="${d.rx}" ry="${d.ry}" ${rot}
+        fill="${a.color}22" stroke="${a.color}" stroke-width="${sw}" ${dash}
+        style="vector-effect:non-scaling-stroke"/>`;
+      lx=d.cx-d.rx; ly=d.cy-d.ry;
+    } else if (a.geometry === 'polygon') {
+      const pts = d.points.map(p=>`${p.x},${p.y}`).join(' ');
+      shape = `<polygon points="${pts}"
+        fill="${a.color}22" stroke="${a.color}" stroke-width="${sw}" ${dash}
+        style="vector-effect:non-scaling-stroke"/>`;
+      lx=d.points[0]?.x||0; ly=d.points[0]?.y||0;
+    }
+    const labelY = ly >= 18 ? ly - 18/st.zoom : ly + 2;
+    const fs = 12/st.zoom;
+    return `<g data-id="${a.id}" style="pointer-events:all;cursor:${st.tool==='select'?'move':'default'}"
+        onclick="selectAnnClick(event,'${a.id}')">
+      ${shape}
+      <text x="${lx}" y="${labelY}" fill="${a.color}" font-size="${fs}"
+        font-family="Space Grotesk,sans-serif" font-weight="700"
+        style="user-select:none;paint-order:stroke;stroke:#0d0f12;stroke-width:${3/st.zoom}px">${a.label}${a.source==='auto'?' ⊙':''}</text>
+    </g>`;
+  }).join('');
+
+  // Resize handles for the selected annotation
+  const sel = getSelected();
+  if (sel && st.tool === 'select') {
+    html += handlePoints(sel).map(h => `
+      <rect x="${h.x-hs}" y="${h.y-hs}" width="${hs*2}" height="${hs*2}"
+        fill="#0d0f12" stroke="${sel.color}" stroke-width="${1.5}"
+        style="vector-effect:non-scaling-stroke;pointer-events:none"/>`).join('');
+  }
+  annSvg.innerHTML = html;
+}
+
+function selectAnnClick(e, id) {
+  e.stopPropagation();
+  if (st.tool !== 'select') return;
+  // handled by startDragOrSelect; keep selection in sync only
+}
+
+// ══════════════════════════════════════════════════════════
+// RIGHT PANEL
+// ══════════════════════════════════════════════════════════
+const SHAPE_LABEL = {bbox:'retângulo', ellipse:'elipse', polygon:'polígono'};
+function renderAnnPanel() {
+  const list = document.getElementById('ann-list');
+  if (!st.annotations.length) {
+    list.innerHTML = '<div style="font-size:11px;color:var(--text3);text-align:center;padding:14px;">Nenhuma anotação ainda</div>';
+    return;
+  }
+  list.innerHTML = st.annotations.map(a => {
+    const d = a.data;
+    let coords = '';
+    if (a.geometry==='bbox')    coords=`${Math.round(d.x)},${Math.round(d.y)} ${Math.round(d.w)}×${Math.round(d.h)}`;
+    if (a.geometry==='ellipse') coords=`cx${Math.round(d.cx)} r${Math.round(d.rx)}×${Math.round(d.ry)}`;
+    if (a.geometry==='polygon') coords=`${d.points?.length||0} pontos`;
+    return `<div class="ann-item ${st.selectedAnn===a.id?'selected':''}" onclick="selectAnnPanel('${a.id}')">
+      <div class="ann-color-dot" style="background:${a.color}"></div>
+      <div class="ann-info">
+        <div class="ann-tag">${a.label}</div>
+        <div class="ann-shape">${SHAPE_LABEL[a.geometry]||a.geometry}${a.source==='auto'?' &nbsp;<span class="ann-source">auto</span>':''}</div>
+        <div class="ann-coords">${coords}</div>
+      </div>
+      <button class="ann-del" onclick="deleteAnn('${a.id}',event)">×</button>
+    </div>`;
+  }).join('');
+}
+function selectAnnPanel(id) {
+  st.selectedAnn = st.selectedAnn === id ? null : id;
+  if (st.tool !== 'select') setTool('select');
+  renderAnnotations(); renderAnnPanel();
+}
+function deleteAnn(id, e) {
+  e.stopPropagation();
+  st.annotations = st.annotations.filter(a => a.id != id);
+  if (st.selectedAnn == id) st.selectedAnn = null;
+  markDirty();
+  renderAnnotations(); renderAnnPanel(); renderTagList();
+}
+
+// ══════════════════════════════════════════════════════════
+// FILMSTRIP (windowed)
+// ══════════════════════════════════════════════════════════
+function renderFilmstrip() {
+  const strip = document.getElementById('filmstrip');
+  const n = st.images.length;
+  if (!n) { strip.innerHTML=''; return; }
+  let start = Math.max(0, st.currentIndex - Math.floor(FILM_WINDOW/2));
+  let end = Math.min(n, start + FILM_WINDOW);
+  start = Math.max(0, end - FILM_WINDOW);
+  let html = '';
+  if (start > 0) html += `<div style="text-align:center;font-size:10px;color:var(--text3);padding:4px;">↑ ${start} anteriores</div>`;
+  for (let i = start; i < end; i++) {
+    const img = st.images[i];
+    html += `<div class="filmstrip-item ${i===st.currentIndex?'active':''}" onclick="goTo(${i})">
+      <img class="filmstrip-thumb" src="${img.url}" alt="" loading="lazy">
+      <span class="filmstrip-name" title="${img.name}">${img.name}</span>
+      ${img.annotated?'<span class="filmstrip-badge">✓</span>':''}
+    </div>`;
+  }
+  if (end < n) html += `<div style="text-align:center;font-size:10px;color:var(--text3);padding:4px;">↓ ${n-end} seguintes</div>`;
+  strip.innerHTML = html;
+}
+
+// ══════════════════════════════════════════════════════════
+// METADATA DISPLAY
+// ══════════════════════════════════════════════════════════
+function updateMetaDisplay(meta) {
+  const display = document.getElementById('meta-display');
+  const keys = Object.keys(meta || {});
+  if (!keys.length) { display.style.display='none'; return; }
+  display.style.display = 'block';
+  document.getElementById('meta-table').innerHTML =
+    keys.filter(k=>!['filename','name','status'].includes(k)).slice(0,10).map(k=>`
+      <div class="meta-row">
+        <div class="meta-key">${k}</div>
+        <div class="meta-val">${meta[k]||'—'}</div>
+      </div>`).join('');
+}
+
+// ══════════════════════════════════════════════════════════
+// HEADER STATUS
+// ══════════════════════════════════════════════════════════
+function updateHeaderStatus() {
+  document.getElementById('hdr-images').textContent = `${st.images.length} imagens`;
+  document.getElementById('hdr-anns').textContent = `${st.annotations.length} anotações`;
+}
+setInterval(updateHeaderStatus, 1000);
+
+// ══════════════════════════════════════════════════════════
+// PRE-ANNOTATION (contour + fitEllipse)
+// ══════════════════════════════════════════════════════════
+function populateHoughTagSelect() {
+  const sel = document.getElementById('hough-tag-select');
+  const prev = sel.value;
+  sel.innerHTML = '<option value="__new__">+ Novo rótulo…</option>' +
+    st.tags.map(t => `<option value="${t.name}">${t.name}</option>`).join('');
+  if (prev) sel.value = prev;
+}
+function updateDetectMode() {
+  const mode = document.querySelector('input[name="det-mode"]:checked').value;
+  document.querySelectorAll('.det-edge').forEach(el => el.style.display = mode === 'edges' ? '' : 'none');
+  document.querySelectorAll('.det-thresh').forEach(el => el.style.display = mode === 'threshold' ? '' : 'none');
+}
+
+// ── Persisted pré-anotação settings (per project, survives refresh) ──────
+const DETECT_PARAMS_KEY = `alab_detect_params_${PROJECT_ID}`;
+
+function loadDetectParams() {
+  try { return JSON.parse(localStorage.getItem(DETECT_PARAMS_KEY)); } catch(e) { return null; }
+}
+function saveDetectParams(mode, label, params) {
+  try { localStorage.setItem(DETECT_PARAMS_KEY, JSON.stringify({mode, label, params})); } catch(e) {}
+}
+function setRangeValue(id, value) {
+  if (value === undefined || value === null) return;
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.value = value;
+  el.dispatchEvent(new Event('input'));   // refreshes the visible lbl-* span
+}
+function applyDetectParams(saved) {
+  if (!saved) return;
+  if (saved.mode) {
+    const r = document.querySelector(`input[name="det-mode"][value="${saved.mode}"]`);
+    if (r) r.checked = true;
+  }
+  const p = saved.params || {};
+  setRangeValue('det-clahe', p.clahe);
+  setRangeValue('det-blur',  p.blur_kernel);
+  setRangeValue('det-clo',   p.canny_lo);
+  setRangeValue('det-chi',   p.canny_hi);
+  setRangeValue('det-dil',   p.dilate);
+  setRangeValue('det-tblk',  p.thresh_block);
+  setRangeValue('det-tc',    p.thresh_c);
+  setRangeValue('det-rmin',  p.min_radius);
+  setRangeValue('det-rmax',  p.max_radius);
+  if (p.max_aspect !== undefined) setRangeValue('det-aspect', p.max_aspect === 0 ? 10 : p.max_aspect);
+  updateDetectMode();
+  // Restore the label: pick it in the dropdown if it exists, otherwise drop it
+  // into "novo rótulo" so nothing is silently lost.
+  if (saved.label) {
+    const sel = document.getElementById('hough-tag-select');
+    const opt = [...sel.options].find(o => o.value === saved.label);
+    if (opt) {
+      sel.value = saved.label;
+      document.getElementById('hough-new-tag').style.display = 'none';
+    } else {
+      sel.value = '__new__';
+      document.getElementById('hough-new-tag').style.display = 'block';
+      document.getElementById('hough-new-tag').value = saved.label;
+    }
+  }
+}
+
+function openDetectModal() {
+  populateHoughTagSelect();
+  const total = st.images.length;
+  document.getElementById('det-total').textContent = `(${total} imagens)`;
+  const from = document.getElementById('det-from'), to = document.getElementById('det-to');
+  from.max = total; to.max = total;
+  // default the range to a batch of 20 starting at the current image
+  const start = st.currentIndex + 1;
+  from.value = start;
+  to.value = Math.min(total, start + 19);
+  applyDetectParams(loadDetectParams());
+  updateDetectMode();
+  document.getElementById('hough-modal').classList.remove('hidden');
+}
+function closeHoughModal() { document.getElementById('hough-modal').classList.add('hidden'); }
+
+document.getElementById('hough-tag-select').addEventListener('change', function() {
+  document.getElementById('hough-new-tag').style.display = this.value === '__new__' ? 'block' : 'none';
+});
+document.querySelectorAll('input[name="hough-scope"]').forEach(el => el.addEventListener('change', () => {
+  const scope = document.querySelector('input[name="hough-scope"]:checked').value;
+  document.getElementById('det-range-row').style.display = scope === 'range' ? 'flex' : 'none';
+}));
+
+async function runDetect() {
+  const scopeEl = document.querySelector('input[name="hough-scope"]:checked');
+  const scope = scopeEl ? scopeEl.value : 'all';
+
+  if (scope === 'all') {
+    const modeLabel = document.querySelector('input[name="det-mode"]:checked').value === 'threshold' ? 'Limiar' : 'Bordas';
+    const ok = confirm(
+      `Pré-anotar TODAS as ${st.images.length} imagens do projeto com o método "${modeLabel}"?\n\n` +
+      `Detecções automáticas (⊙) anteriores serão substituídas nessas imagens. Anotações manuais são preservadas.`
+    );
+    if (!ok) return;
+  }
+
+  if (st.dirty) await saveCurrentAnnotations();
+
+  let label = document.getElementById('hough-tag-select').value;
+  if (label === '__new__') label = document.getElementById('hough-new-tag').value.trim() || 'object';
+
+  const params = {
+    mode:        document.querySelector('input[name="det-mode"]:checked').value,
+    clahe:       parseFloat(document.getElementById('det-clahe').value),
+    blur_kernel: parseInt(document.getElementById('det-blur').value),
+    canny_lo:    parseInt(document.getElementById('det-clo').value),
+    canny_hi:    parseInt(document.getElementById('det-chi').value),
+    dilate:      parseInt(document.getElementById('det-dil').value),
+    thresh_block: parseInt(document.getElementById('det-tblk').value),
+    thresh_c:    parseInt(document.getElementById('det-tc').value),
+    min_radius:  parseInt(document.getElementById('det-rmin').value),
+    max_radius:  parseInt(document.getElementById('det-rmax').value),
+    max_aspect:  (parseFloat(document.getElementById('det-aspect').value) >= 10
+                  ? 0 : parseFloat(document.getElementById('det-aspect').value)),
+  };
+
+  let imageIds;
+  if (scope === 'current')    imageIds = [st.images[st.currentIndex].id];
+  else if (scope === 'range') imageIds = rangeIds('det-from', 'det-to');
+  else                        imageIds = st.images.map(i => i.id);
+  if (!imageIds.length) { showToast('Intervalo vazio', 'error'); return; }
+  saveDetectParams(params.mode, label, params);
+  closeHoughModal();
+
+  const overlay = document.getElementById('hough-progress');
+  const sub = document.getElementById('hough-progress-sub');
+  const fill = document.getElementById('hough-progress-fill');
+  overlay.classList.remove('hidden');
+  sub.textContent = `Processando ${imageIds.length} imagem(ns)…`;
+  fill.style.width = '15%';
+
+  try {
+    const data = await api(`/project/${PROJECT_ID}/detect/`, 'POST', {image_ids: imageIds, label, params});
+    fill.style.width = '100%';
+    await new Promise(r => setTimeout(r, 300));
+    overlay.classList.add('hidden');
+    await ensureTag(label);
+    showToast(`✓ ${data.total_detected} região(ões) detectada(s) em ${data.results.length} imagem(ns)`, 'success');
+    // mark annotated + reload current
+    st.images.forEach(im => { const rr = data.results.find(r=>r.image_id===im.id); if (rr && rr.detected>0) im.annotated = true; });
+    await loadImageData(st.images[st.currentIndex].id);
+    renderFilmstrip();
+    if (data.errors?.length) showToast(`⚠ ${data.errors.length} imagem(ns) com erro`, 'error');
+  } catch(e) {
+    overlay.classList.add('hidden');
+    showToast('Erro na detecção: ' + e.message, 'error');
+  }
+}
+
+// ══════════════════════════════════════════════════════════
+// SUBSET DOWNLOAD (disk crops)
+// ══════════════════════════════════════════════════════════
+function openSubsetModal() {
+  if (!st.tags.length) { showToast('Nenhum rótulo no projeto', 'error'); return; }
+  const list = document.getElementById('subset-tag-list');
+  list.innerHTML = st.tags.map(t => `
+    <label style="display:flex;align-items:center;gap:9px;padding:8px 11px;border-radius:7px;background:var(--surface2);border:1.5px solid var(--border);cursor:pointer;font-size:13px;">
+      <input type="checkbox" class="subset-tag-check" value="${t.name.replace(/"/g,'&quot;')}" style="accent-color:${t.color};width:15px;height:15px;">
+      <span style="width:10px;height:10px;border-radius:3px;background:${t.color};flex-shrink:0;"></span>
+      <span style="flex:1;font-weight:500;">${t.name}</span>
+    </label>`).join('');
+  document.getElementById('subset-modal').classList.remove('hidden');
+}
+function closeSubsetModal() { document.getElementById('subset-modal').classList.add('hidden'); }
+
+async function downloadSubset() {
+  if (st.dirty) await saveCurrentAnnotations();
+  const checks = [...document.querySelectorAll('.subset-tag-check:checked')];
+  if (!checks.length) { showToast('Selecione ao menos um rótulo', 'error'); return; }
+  const labels = checks.map(c => c.value);
+  closeSubsetModal();
+  await downloadZip(`/project/${PROJECT_ID}/subset/`, {labels}, 'X-Subset-Counts', 'subset');
+}
+
+async function downloadMasks() {
+  if (st.dirty) await saveCurrentAnnotations();
+  await downloadZip(`/project/${PROJECT_ID}/masks/`, {}, 'X-Mask-Count', 'masks');
+}
+
+async function downloadZip(url, body, countHeader, kind) {
+  const overlay = document.getElementById('subset-progress');
+  overlay.classList.remove('hidden');
+  try {
+    const r = await fetch(url, {
+      method:'POST', headers:{'Content-Type':'application/json','X-CSRFToken':csrfToken()},
+      body: JSON.stringify(body),
+    });
+    if (!r.ok) { const err = await r.json().catch(()=>({})); throw new Error(err.error || `HTTP ${r.status}`); }
+    const blob = await r.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${kind}_${Date.now()}.zip`;
+    a.click(); URL.revokeObjectURL(a.href);
+    const hv = r.headers.get(countHeader);
+    showToast(`✓ ${kind} baixado ${hv?('— '+hv):''}`, 'success');
+  } catch(e) {
+    showToast(`Erro: ${e.message}`, 'error');
+  } finally {
+    overlay.classList.add('hidden');
+  }
+}
+
+// ══════════════════════════════════════════════════════════
+// LABEL SETS
+// ══════════════════════════════════════════════════════════
+function regionsSorted() {
+  const center = a => {
+    const d = a.data;
+    if (a.geometry === 'ellipse') return [d.cy||0, d.cx||0];
+    if (a.geometry === 'bbox')    return [(d.y||0)+(d.h||0)/2, (d.x||0)+(d.w||0)/2];
+    if (a.geometry === 'polygon' && d.points?.length)
+      return [d.points.reduce((s,p)=>s+p.y,0)/d.points.length, d.points.reduce((s,p)=>s+p.x,0)/d.points.length];
+    return [0,0];
+  };
+  return [...st.annotations].sort((a,b) => { const [ay,ax]=center(a),[by,bx]=center(b); return ay-by||ax-bx; });
+}
+
+async function openConfigModal() {
+  if (st.dirty) await saveCurrentAnnotations();
+  const sorted = regionsSorted();
+  const preview = document.getElementById('config-current-preview');
+  if (sorted.length) {
+    preview.innerHTML = 'Regiões a salvar (posição + rótulo): ' + sorted.map(a => `<span style="color:${a.color};font-weight:600;">${a.label}</span>`).join(' → ');
+  } else {
+    preview.innerHTML = '<span style="color:var(--text3);">Nenhuma região nesta imagem.</span>';
+  }
+  const total = st.images.length;
+  document.getElementById('cfg-total').textContent = `(${total} imagens)`;
+  const cf = document.getElementById('cfg-from'), ct = document.getElementById('cfg-to');
+  cf.max = total; ct.max = total;
+  const start = st.currentIndex + 1;
+  cf.value = start; ct.value = Math.min(total, start + 19);
+  await refreshConfigList();
+  document.getElementById('config-modal').classList.remove('hidden');
+}
+function closeConfigModal() { document.getElementById('config-modal').classList.add('hidden'); }
+document.querySelectorAll('input[name="config-scope"]').forEach(el => el.addEventListener('change', () => {
+  const scope = document.querySelector('input[name="config-scope"]:checked').value;
+  document.getElementById('cfg-range-row').style.display = scope === 'range' ? 'flex' : 'none';
+}));
+
+async function refreshConfigList() {
+  const list = document.getElementById('config-list');
+  try {
+    const data = await api(`/project/${PROJECT_ID}/configs/`);
+    if (!data.configs.length) {
+      list.innerHTML = '<div style="font-size:11px;color:var(--text3);padding:10px;text-align:center;">Nenhum conjunto salvo ainda</div>';
+      return;
+    }
+    list.innerHTML = data.configs.map(c => `
+      <div style="display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;background:var(--surface2);border:1.5px solid var(--border);">
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:13px;font-weight:600;">${c.name}</div>
+          <div style="font-family:'DM Mono',monospace;font-size:10px;color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+            ${c.tag_names.join(' → ')} <span style="color:var(--text3)">(${c.count})</span>
+          </div>
+        </div>
+        <button class="btn btn-primary" style="padding:4px 12px;font-size:12px;" onclick="applyConfig(${c.id},'${c.name.replace(/'/g,"\\'")}')">Aplicar</button>
+        <button class="ann-del" style="width:20px;height:20px;" onclick="deleteConfig(${c.id})">×</button>
+      </div>`).join('');
+  } catch(e) {
+    list.innerHTML = '<div style="font-size:11px;color:var(--danger);padding:10px;">Erro ao carregar conjuntos</div>';
+  }
+}
+
+async function saveConfig() {
+  const input = document.getElementById('config-name-input');
+  const name = input.value.trim();
+  if (!name) { showToast('Dê um nome ao conjunto', 'error'); return; }
+  const imgId = st.images[st.currentIndex]?.id;
+  if (!imgId) return;
+  try {
+    const data = await api(`/project/${PROJECT_ID}/configs/create/`, 'POST', {name, image_id: imgId, width: st.imgW, height: st.imgH});
+    input.value = '';
+    await refreshConfigList();
+    showToast(`✓ Conjunto "${data.name}" salvo: ${data.tag_names.join(' → ')}`, 'success');
+  } catch(e) { showToast('Erro ao salvar: ' + e.message, 'error'); }
+}
+
+async function applyConfig(configId, configName) {
+  const scopeEl = document.querySelector('input[name="config-scope"]:checked');
+  const scope = scopeEl ? scopeEl.value : 'current';
+
+  if (scope === 'all') {
+    const ok = confirm(
+      `Aplicar o conjunto "${configName}" em TODAS as ${st.images.length} imagens do projeto?\n\n` +
+      `Os rótulos das regiões dessas imagens serão sobrescritos pela sequência salva (em ordem de leitura).`
+    );
+    if (!ok) return;
+  }
+
+  let imageIds;
+  if (scope === 'current')    imageIds = [st.images[st.currentIndex].id];
+  else if (scope === 'range') imageIds = rangeIds('cfg-from', 'cfg-to');
+  else                        imageIds = [];   // empty = all (server-side)
+  if (scope === 'range' && !imageIds.length) { showToast('Intervalo vazio', 'error'); return; }
+  try {
+    const data = await api(`/project/${PROJECT_ID}/configs/${configId}/apply/`, 'POST', {image_ids: imageIds});
+    const mism = data.results.filter(r => r.status === 'count_mismatch');
+    const none = data.results.filter(r => r.status === 'no_regions');
+    showToast(`✓ "${configName}": ${data.total_applied} rótulos em ${data.results.length} imagem(ns)`, 'success');
+    if (mism.length) showToast(`⚠ ${mism.length} imagem(ns) com nº de regiões diferente`, 'error');
+    if (none.length) showToast(`⚠ ${none.length} imagem(ns) sem regiões`, 'error');
+    closeConfigModal();
+    await loadImageData(st.images[st.currentIndex].id);
+    renderTagList();
+  } catch(e) { showToast('Erro ao aplicar conjunto', 'error'); }
+}
+
+async function deleteConfig(configId) {
+  try { await api(`/config/${configId}/delete/`, 'POST'); await refreshConfigList(); showToast('Conjunto removido', 'info'); }
+  catch(e) { showToast('Erro ao remover', 'error'); }
+}
+
+// ══════════════════════════════════════════════════════════
+// KEYBOARD SHORTCUTS
+// ══════════════════════════════════════════════════════════
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  if (e.code === 'Space') { st.spaceHeld = true; wrapper.style.cursor = 'grab'; e.preventDefault(); return; }
+  if (e.key === 'ArrowRight') navigate(1);
+  if (e.key === 'ArrowLeft')  navigate(-1);
+  if (e.key === 'r'||e.key==='R') setTool('rect');
+  if (e.key === 'e'||e.key==='E') setTool('ellipse');
+  if (e.key === 'p'||e.key==='P') setTool('polygon');
+  if (e.key === 'l'||e.key==='L') setTool('freehand');
+  if (e.key === 'h'||e.key==='H') setTool('halo');
+  if (e.key === 's'||e.key==='S') setTool('select');
+  if (e.key === 'c'||e.key==='C') setTool('clone');
+  if (e.key === 'Enter' && st.tool==='polygon' && st.polyPoints.length>=3) finishPolygon();
+  if (e.key === 'Escape') {
+    cancelPolygon(); cancelFreehand(); cancelHalo(); cancelAnnotation();
+    closeSubsetModal(); closeHoughModal(); closeConfigModal();
+    st.drawing=false; st.selectedAnn=null; st.resizing=null;
+    drawCtx.clearRect(0,0,drawCanvas.width,drawCanvas.height);
+    renderAnnotations();
+  }
+  if (e.key === 'Delete' && st.selectedAnn) deleteAnn(st.selectedAnn, {stopPropagation:()=>{}});
+  if (e.key==='+'||e.key==='=') changeZoom(0.15);
+  if (e.key==='-') changeZoom(-0.15);
+  if ((e.ctrlKey||e.metaKey) && (e.key==='s'||e.key==='S')) { e.preventDefault(); saveCurrentAnnotations().then(()=>showToast('✓ Salvo','success')); }
+});
+document.addEventListener('keyup', e => {
+  if (e.code === 'Space') { st.spaceHeld = false; if(!st.panning) wrapper.style.cursor = cursorForTool(); }
+});
+
+window.addEventListener('beforeunload', () => { if(st.dirty) saveCurrentAnnotations(); });
+
+// ── START ────────────────────────────────────────────────
+init();
+</script>
+{% endblock %}

@@ -1,0 +1,189 @@
+# ---------------------------------------------------------------
+# Segredos e credenciais
+# ---------------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.env
+secrets.py
+local_settings.py
+settings_local.py
+*secret*.json
+credentials.json
+client_secret*.json
+service-account*.json
+.netrc
+.htpasswd
+
+# Chaves e certificados
+*.pem
+*.key
+*.crt
+*.cer
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa*
+id_ed25519*
+*.ppk
+
+# Tokens de nuvem / CI
+.aws/
+.gcloud/
+.azure/
+*.tfvars
+*.tfstate
+*.tfstate.*
+
+# ---------------------------------------------------------------
+# Banco de dados (contas de usuário, hashes de senha, sessões)
+# ---------------------------------------------------------------
+db.sqlite3
+db.sqlite3-journal
+*.sqlite
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.db
+*.sql
+*.dump
+*.bak
+backups/
+dumps/
+
+# ---------------------------------------------------------------
+# Dados de laboratório: imagens de placas, máscaras e resultados
+# ---------------------------------------------------------------
+media/
+!media/.gitkeep
+uploads/
+_testplates/
+resultados/
+overlays/
+datasets/
+dataset/
+data/
+raw/
+run/
+
+# Imagens de placas soltas na raiz do projeto
+/*.jpg
+/*.jpeg
+/*.png
+/*.tif
+/*.tiff
+/*.bmp
+/*.heic
+
+# ---------------------------------------------------------------
+# Exportações de medições (podem conter IDs de amostra/paciente)
+# ---------------------------------------------------------------
+*.csv
+*.xlsx
+*.xls
+*.parquet
+manifest.csv
+exports/
+*.zip
+*.tar
+*.tar.gz
+*.7z
+*.rar
+
+# ---------------------------------------------------------------
+# Modelos treinados e checkpoints (derivados dos dados do lab)
+# ---------------------------------------------------------------
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.h5
+*.hdf5
+*.pkl
+*.pickle
+*.joblib
+*.safetensors
+*.tflite
+checkpoints/
+runs/
+wandb/
+mlruns/
+lightning_logs/
+tensorboard/
+
+# ---------------------------------------------------------------
+# Logs e artefatos de execução
+# ---------------------------------------------------------------
+*.log
+logs/
+django.log
+debug.log
+celerybeat-schedule
+*.pid
+
+# ---------------------------------------------------------------
+# Python
+# ---------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Ambientes virtuais
+.venv/
+venv/
+env/
+ENV/
+.python-version
+
+# Testes e cobertura
+.pytest_cache/
+.tox/
+.nox/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+.mypy_cache/
+.ruff_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb_checkpoints
+
+# ---------------------------------------------------------------
+# Django
+# ---------------------------------------------------------------
+staticfiles/
+static_root/
+/static/collected/
+
+# ---------------------------------------------------------------
+# Sistema operacional e editores
+# ---------------------------------------------------------------
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+*.code-workspace

@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}AnnotateLab{% endblock %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@400;600;700;800&family=Space+Grotesk:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0d0f12;--surface:#131619;--surface2:#1a1e23;--surface3:#21262d;
+  --border:#2a3038;--border2:#353d47;
+  --accent:#00e5c3;--accent2:#ff6b35;--accent3:#a78bfa;
+  --text:#e8edf2;--text2:#8b95a1;--text3:#4d5761;
+  --success:#22c55e;--warning:#f59e0b;--danger:#ef4444;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:'Space Grotesk',sans-serif;min-height:100vh;}
+a{color:inherit;text-decoration:none;}
+::-webkit-scrollbar{width:6px;height:6px;}
+::-webkit-scrollbar-track{background:var(--surface);}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px;}
+</style>
+{% block extra_head %}{% endblock %}
+</head>
+<body>
+{% block body %}{% endblock %}
+<div id="toast-container" style="position:fixed;bottom:24px;right:24px;display:flex;flex-direction:column;gap:8px;z-index:9999;"></div>
+<script>
+function showToast(msg,type=''){
+  const c=document.getElementById('toast-container');
+  const el=document.createElement('div');
+  el.style.cssText='background:#1a1e23;border:1.5px solid #353d47;border-radius:8px;padding:10px 16px;font-size:12px;color:#e8edf2;animation:tIn .2s;box-shadow:0 8px 24px rgba(0,0,0,.4);font-family:Space Grotesk,sans-serif;';
+  if(type==='success')el.style.borderColor='#22c55e';
+  if(type==='error')el.style.borderColor='#ef4444';
+  if(type==='info')el.style.borderColor='#00e5c3';
+  el.textContent=msg;c.appendChild(el);
+  setTimeout(()=>el.remove(),3500);
+}
+const style=document.createElement('style');
+style.textContent='@keyframes tIn{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:none}}';
+document.head.appendChild(style);
+
+// If a page (e.g. the project list) stays open long enough for the
+// csrftoken cookie to be refreshed, the csrfmiddlewaretoken hidden input
+// rendered at page-load becomes stale and the form submit gets rejected
+// with a 403. Resync it from the live cookie right before submitting.
+document.addEventListener('submit', function(e){
+  const input = e.target.querySelector('input[name="csrfmiddlewaretoken"]');
+  if (!input) return;
+  const m = document.cookie.match('(?:^|; )csrftoken=([^;]*)');
+  if (m) input.value = decodeURIComponent(m[1]);
+});
+</script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,103 @@
+{% extends "annotator/base.html" %}
+{% block title %}AnnotateLab — Projetos{% endblock %}
+{% block extra_head %}
+<style>
+header{display:flex;align-items:center;justify-content:space-between;padding:0 32px;height:56px;background:var(--surface);border-bottom:1px solid var(--border);}
+.logo{font-family:'Syne',sans-serif;font-weight:800;font-size:20px;display:flex;align-items:center;gap:10px;}
+.logo-dot{width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 14px var(--accent);}
+.logo small{color:var(--text3);font-weight:400;font-size:12px;}
+.main{max-width:1100px;margin:0 auto;padding:40px 32px;}
+.page-title{font-family:'Syne',sans-serif;font-size:28px;font-weight:800;margin-bottom:8px;}
+.page-sub{color:var(--text2);font-size:14px;margin-bottom:36px;}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px;}
+.card{background:var(--surface);border:1.5px solid var(--border);border-radius:14px;padding:24px;display:flex;flex-direction:column;gap:12px;transition:border-color .2s;}
+.card:hover{border-color:var(--border2);}
+.card-title{font-family:'Syne',sans-serif;font-size:18px;font-weight:700;}
+.card-desc{font-size:13px;color:var(--text2);line-height:1.5;flex:1;}
+.card-meta{font-family:'DM Mono',monospace;font-size:11px;color:var(--text3);display:flex;gap:16px;}
+.card-meta span{color:var(--accent);}
+.card-actions{display:flex;gap:8px;margin-top:4px;}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:7px 16px;border-radius:7px;border:1px solid var(--border2);background:var(--surface2);color:var(--text);font-family:'Space Grotesk',sans-serif;font-size:13px;font-weight:500;cursor:pointer;transition:all .15s;text-decoration:none;}
+.btn:hover{background:var(--surface3);border-color:var(--text3);}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:#0d0f12;font-weight:600;}
+.btn-primary:hover{opacity:.88;}
+.btn-danger{background:transparent;border-color:var(--danger);color:var(--danger);}
+.btn-danger:hover{background:var(--danger);color:#fff;}
+.new-card{border-style:dashed;cursor:pointer;align-items:center;justify-content:center;min-height:160px;gap:8px;color:var(--text3);}
+.new-card:hover{border-color:var(--accent);color:var(--accent);}
+.new-card-icon{font-size:28px;}
+.new-card-text{font-size:14px;font-weight:500;}
+/* Modal */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(4px);z-index:200;display:flex;align-items:center;justify-content:center;}
+.modal-overlay.hidden{display:none;}
+.modal{background:var(--surface);border:1.5px solid var(--border2);border-radius:14px;padding:28px;width:420px;display:flex;flex-direction:column;gap:18px;}
+.modal-title{font-family:'Syne',sans-serif;font-size:20px;font-weight:700;}
+.form-group{display:flex;flex-direction:column;gap:6px;}
+.form-label{font-size:12px;color:var(--text2);font-family:'DM Mono',monospace;text-transform:uppercase;letter-spacing:.06em;}
+.form-input{background:var(--surface2);border:1.5px solid var(--border);border-radius:8px;padding:8px 12px;color:var(--text);font-family:'Space Grotesk',sans-serif;font-size:14px;outline:none;transition:border-color .15s;}
+.form-input:focus{border-color:var(--accent);}
+.modal-actions{display:flex;gap:10px;justify-content:flex-end;}
+</style>
+{% endblock %}
+{% block body %}
+<header>
+  <div class="logo"><div class="logo-dot"></div>AnnotateLab <small>v3.0</small></div>
+</header>
+<div class="main">
+  <div class="page-title">Seus Projetos</div>
+  <div class="page-sub">Selecione um projeto para continuar ou crie um novo.</div>
+
+  <div class="grid">
+    {% for p in projects %}
+    <div class="card">
+      <div class="card-title">{{ p.name }}</div>
+      <div class="card-desc">{{ p.description|default:"Sem descrição." }}</div>
+      <div class="card-meta">
+        <div>Imagens: <span>{{ p.image_count }}</span></div>
+        <div>Anotadas: <span>{{ p.annotated_count }}</span></div>
+      </div>
+      <div class="card-actions">
+        <a class="btn btn-primary" href="{% url 'editor' p.pk %}">Abrir →</a>
+        <form method="post" action="{% url 'project_delete' p.pk %}" onsubmit="return confirm('Deletar projeto?')">
+          {% csrf_token %}
+          <button class="btn btn-danger" type="submit">Deletar</button>
+        </form>
+      </div>
+    </div>
+    {% endfor %}
+
+    <div class="card new-card" onclick="document.getElementById('new-modal').classList.remove('hidden')">
+      <div class="new-card-icon">＋</div>
+      <div class="new-card-text">Novo projeto</div>
+    </div>
+  </div>
+</div>
+
+<!-- NEW PROJECT MODAL -->
+<div class="modal-overlay hidden" id="new-modal">
+  <div class="modal">
+    <div class="modal-title">Novo Projeto</div>
+    <form method="post" action="{% url 'project_create' %}">
+      {% csrf_token %}
+      <div style="display:flex;flex-direction:column;gap:14px;">
+        <div class="form-group">
+          <label class="form-label">Nome *</label>
+          <input class="form-input" name="name" placeholder="Ex: Antibiograma 2024" required autofocus>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Descrição</label>
+          <input class="form-input" name="description" placeholder="Opcional">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Pasta de imagens</label>
+          <input class="form-input" name="source_dir" placeholder="C:\caminho\da\pasta">
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn" onclick="document.getElementById('new-modal').classList.add('hidden')">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Criar Projeto</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}</TEOF

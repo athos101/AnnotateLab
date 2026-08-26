@@ -1,0 +1,10 @@
+# Dependências extras só para os scripts de treino/inferência em scripts/.
+# Não faz parte do requirements.txt do app Django — são pesadas e opcionais.
+#
+# Instale o torch com suporte a CUDA ANTES deste arquivo (a wheel do PyPI
+# sozinha costuma vir CPU-only no Windows). Para a RTX 2000 Ada (CUDA 12.x):
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
+#
+# Depois:
+#   pip install -r scripts/requirements-ml.txt
+segmentation-models-pytorch>=0.3.3
