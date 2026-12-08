@@ -1,6 +1,8 @@
 import os
 import io
 import re
+import sys
+import subprocess
 import csv
 import json
 import zipfile
@@ -129,6 +131,25 @@ def project_delete(request, project_id):
 
 
 @require_POST
+def pick_folder(request):
+    """Open the OS folder dialog on this machine and return the chosen path."""
+    # The window opens on the server's screen, so only the local user may ask.
+    if request.META.get('REMOTE_ADDR') not in ('127.0.0.1', '::1'):
+        return JsonResponse({'error': 'Seletor disponível apenas neste computador'}, status=403)
+    body = json.loads(request.body or '{}')
+    initial = (body.get('initial') or '').strip()
+    script = os.path.join(os.path.dirname(__file__), 'folder_dialog.py')
+    try:
+        result = subprocess.run(
+            [sys.executable, script, initial],
+            capture_output=True, check=True, timeout=300,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return JsonResponse({'error': 'Não foi possível abrir o seletor de pastas'}, status=500)
+    return JsonResponse({'path': result.stdout.decode('utf-8')})
+
+
+@require_POST
 def scan_folder(request, project_id):
     """Rescan (or repoint) a project's folder. Body may set a new source_dir."""
     project = get_object_or_404(Project, pk=project_id)
@@ -206,6 +227,22 @@ def save_annotations(request, image_id):
     for r in saved:
         r['color'] = colors.get(r['label'], DEFAULT_COLORS[0])
     return JsonResponse({'saved': saved})
+
+
+# ── one disk at a clicked point ──────────────────────────────────────────
+@require_POST
+def disk_at(request, image_id):
+    """POST {x, y} in image pixels → {disk: ellipse data | null}. Saves nothing."""
+    img = get_object_or_404(ImageEntry, pk=image_id)
+    try:
+        body = json.loads(request.body)
+        found = detect_service.find_disk_at(img.abs_path, float(body['x']), float(body['y']))
+    except (KeyError, TypeError, ValueError) as e:
+        return JsonResponse({'error': str(e)}, status=400)
+    if found is None:
+        return JsonResponse({'disk': None})
+    cx, cy, r = (round(v, 1) for v in found)
+    return JsonResponse({'disk': {'cx': cx, 'cy': cy, 'rx': r, 'ry': r, 'angle': 0.0}})
 
 
 # ── tag CRUD ─────────────────────────────────────────────────────────────

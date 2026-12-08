@@ -39,6 +39,15 @@ header{display:flex;align-items:center;justify-content:space-between;padding:0 3
 .modal-actions{display:flex;gap:10px;justify-content:flex-end;}
 </style>
 {% endblock %}
+{% block extra_js %}
+<script>
+async function chooseFolder(button) {
+  const input = document.querySelector('input[name="source_dir"]');
+  const path = await pickFolder(button, input.value.trim());
+  if (path) input.value = path;
+}
+</script>
+{% endblock %}
 {% block body %}
 <header>
   <div class="logo"><div class="logo-dot"></div>AnnotateLab <small>v3.0</small></div>
@@ -91,6 +100,7 @@ header{display:flex;align-items:center;justify-content:space-between;padding:0 3
         <div class="form-group">
           <label class="form-label">Pasta de imagens</label>
           <input class="form-input" name="source_dir" placeholder="C:\caminho\da\pasta">
+          <button type="button" class="btn" style="justify-content:center;" onclick="chooseFolder(this)">Escolher pasta…</button>
         </div>
         <div class="modal-actions">
           <button type="button" class="btn" onclick="document.getElementById('new-modal').classList.add('hidden')">Cancelar</button>

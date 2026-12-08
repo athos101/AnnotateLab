@@ -112,6 +112,7 @@ suficiente.
 | **POLÍGONO** | `P` | clique para adicionar vértices; `Enter` ou duplo-clique fecha |
 | **AJUSTAR** | `S` | clique numa região para mover/redimensionar (alças); clique fora **arrasta a tela** (pan) |
 | **CLONAR** | `C` | clique num pixel → copia a anotação mais próxima, recentralizada ali (bom para carimbar discos repetidos) |
+| **DISCO** | `D` | clique em um disco → `HoughCircles` num recorte em volta do clique cria o círculo |
 
 **Zoom e navegação da tela**
 - Roda do mouse: zoom **ancorado no cursor** (o ponto sob o mouse não se move).
@@ -148,10 +149,13 @@ aproximadamente elípticos. As detecções entram marcadas com fonte `auto`
 (exibidas com contorno tracejado `⊙`) e podem ser ajustadas ou re-rotuladas
 como qualquer anotação manual.
 
-**Dois métodos de detecção**, escolhidos no modal:
+**Três métodos de detecção**, escolhidos no modal (**Discos** é o padrão e usa
+só os raios; padrão 40–70 px, `0` = automático). Cada método abre com valores
+iniciais calibrados em fotos de celular de 3072×4096:
 
 | Método | Baseado em | Melhor para |
 |---|---|---|
+| **Discos** | `HoughCircles` + filtro de papel branco impresso | discos de antibiótico, em fotos onde a placa ocupa a maior parte do quadro |
 | **Bordas** | `cv2.Canny` | halos — a zona de inibição tem um contorno de intensidade bem definido |
 | **Limiar** | limiarização adaptativa | discos de **baixo contraste** — funciona pela região preenchida, não pela borda, então não depende de um gradiente forte |
 

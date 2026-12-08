@@ -8,11 +8,14 @@ urlpatterns = [
     path('project/<int:project_id>/delete/',    views.project_delete, name='project_delete'),
     path('project/<int:project_id>/edit/',      views.editor,         name='editor'),
     path('project/<int:project_id>/scan/',      views.scan_folder,    name='scan_folder'),
+    path('folder/pick/',                        views.pick_folder,    name='pick_folder'),
 
     # Images
     path('image/<int:image_id>/file/',             views.image_file,       name='image_file'),
     path('image/<int:image_id>/data/',             views.image_data,       name='image_data'),
     path('image/<int:image_id>/annotations/save/', views.save_annotations, name='save_annotations'),
+
+    path('image/<int:image_id>/disk-at/',          views.disk_at,          name='disk_at'),
 
     # Tags
     path('project/<int:project_id>/tags/create/', views.tag_create, name='tag_create'),

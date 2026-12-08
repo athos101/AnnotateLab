@@ -202,6 +202,7 @@ input[type=range]{width:100%;accent-color:var(--accent);}
     <div class="panel-label">Pasta vinculada</div>
     <div id="folder-path" style="font-size:11px;color:var(--text2);word-break:break-all;font-family:'DM Mono',monospace;margin-bottom:8px;">{{ project.source_dir|default:"— nenhuma —" }}</div>
     <input class="tag-input" id="folder-input" placeholder="C:\caminho\da\pasta" style="width:100%;margin-bottom:6px;" value="{{ project.source_dir }}">
+    <button class="btn" style="width:100%;justify-content:center;margin-bottom:6px;" onclick="chooseFolder(this)">Escolher pasta…</button>
     <button class="btn" style="width:100%;justify-content:center;" onclick="rescanFolder()">Vincular / Re-escanear</button>
     <div id="scan-status" style="font-size:11px;color:var(--text3);margin-top:7px;font-family:'DM Mono',monospace;"></div>
   </div>
@@ -229,6 +230,11 @@ input[type=range]{width:100%;accent-color:var(--accent);}
         <span class="tool-shortcut">H</span>
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6" stroke-dasharray="2 1.6"/><circle cx="8" cy="8" r="2" fill="currentColor" stroke="none"/></svg>
         HALO
+      </button>
+      <button class="tool-btn" id="tool-disk" onclick="setTool('disk')">
+        <span class="tool-shortcut">D</span>
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="4"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2"/></svg>
+        DISCO
       </button>
       <button class="tool-btn" id="tool-freehand" onclick="setTool('freehand')">
         <span class="tool-shortcut">L</span>
@@ -416,18 +422,19 @@ input[type=range]{width:100%;accent-color:var(--accent);}
       <div class="form-group">
         <div class="form-label">Método</div>
         <div class="hough-scope">
-          <label><input type="radio" name="det-mode" value="edges" checked onchange="updateDetectMode()"> Bordas (halos)</label>
-          <label><input type="radio" name="det-mode" value="threshold" onchange="updateDetectMode()"> Limiar (disks fracos)</label>
+          <label><input type="radio" name="det-mode" value="disks" checked onchange="applyModeDefaults()"> Discos</label>
+          <label><input type="radio" name="det-mode" value="edges" onchange="applyModeDefaults()"> Bordas (halos)</label>
+          <label><input type="radio" name="det-mode" value="threshold" onchange="applyModeDefaults()"> Limiar (disks fracos)</label>
         </div>
       </div>
 
       <!-- Parameters -->
       <div class="hough-grid">
-        <div class="form-group">
+        <div class="form-group det-contour">
           <div class="form-label">Blur kernel <span id="lbl-blur">5</span></div>
           <input type="range" min="1" max="21" step="2" value="5" id="det-blur" oninput="document.getElementById('lbl-blur').textContent=this.value">
         </div>
-        <div class="form-group">
+        <div class="form-group det-contour">
           <div class="form-label">Contraste (CLAHE) <span id="lbl-clahe">0</span></div>
           <input type="range" min="0" max="8" step="0.5" value="0" id="det-clahe" oninput="document.getElementById('lbl-clahe').textContent=(this.value=='0'?'off':parseFloat(this.value).toFixed(1))">
         </div>
@@ -452,19 +459,19 @@ input[type=range]{width:100%;accent-color:var(--accent);}
           <input type="range" min="0" max="20" step="1" value="5" id="det-tc" oninput="document.getElementById('lbl-tc').textContent=this.value">
         </div>
         <div class="form-group">
-          <div class="form-label">Raio mín <span id="lbl-rmin">8</span>px</div>
-          <input type="range" min="1" max="200" step="1" value="8" id="det-rmin" oninput="document.getElementById('lbl-rmin').textContent=this.value">
+          <div class="form-label">Raio mín <span id="lbl-rmin">40</span>px</div>
+          <input type="range" min="0" max="200" step="1" value="40" id="det-rmin" oninput="document.getElementById('lbl-rmin').textContent=this.value+(this.value=='0'?' (auto)':'')">
         </div>
         <div class="form-group">
-          <div class="form-label">Raio máx <span id="lbl-rmax">0</span>px</div>
-          <input type="range" min="0" max="500" step="1" value="0" id="det-rmax" oninput="document.getElementById('lbl-rmax').textContent=this.value+(this.value=='0'?' (auto)':'')">
+          <div class="form-label">Raio máx <span id="lbl-rmax">70</span>px</div>
+          <input type="range" min="0" max="500" step="1" value="70" id="det-rmax" oninput="document.getElementById('lbl-rmax').textContent=this.value+(this.value=='0'?' (auto)':'')">
         </div>
-        <div class="form-group">
+        <div class="form-group det-contour">
           <div class="form-label">Alongamento máx <span id="lbl-asp">3.0</span></div>
           <input type="range" min="1.5" max="10" step="0.5" value="3" id="det-aspect" oninput="document.getElementById('lbl-asp').textContent=(this.value=='10'?'∞':parseFloat(this.value).toFixed(1))">
         </div>
       </div>
-      <div style="font-size:11px;color:var(--text3);">Alongamento = eixo maior ÷ eixo menor. Menor = descarta mais elipses alongadas (ruído/traços); <b>∞</b> desliga o filtro. No método <b>Limiar</b>, diminua o <b>Limiar C</b> para pegar disks de menor contraste.</div>
+      <div class="det-contour" style="font-size:11px;color:var(--text3);">Alongamento = eixo maior ÷ eixo menor. Menor = descarta mais elipses alongadas (ruído/traços); <b>∞</b> desliga o filtro. No método <b>Limiar</b>, diminua o <b>Limiar C</b> para pegar disks de menor contraste.</div>
     </div>
 
     <div class="modal-actions">
@@ -658,6 +665,15 @@ async function api(url, method='GET', body=null) {
 // ══════════════════════════════════════════════════════════
 // FOLDER LINKING
 // ══════════════════════════════════════════════════════════
+async function chooseFolder(button) {
+  const input = document.getElementById('folder-input');
+  const path = await pickFolder(button, input.value.trim());
+  if (!path) return;
+  input.value = path;
+  if (st.dirty) await saveCurrentAnnotations();
+  await rescanFolder();
+}
+
 async function rescanFolder() {
   const src = document.getElementById('folder-input').value.trim();
   const status = document.getElementById('scan-status');
@@ -884,6 +900,7 @@ wrapper.addEventListener('mousedown', e => {
   else if (st.tool === 'freehand') startFreehand(p);
   else if (st.tool === 'halo') startHalo(p);
   else if (st.tool === 'clone') cloneAnnotationAt(p);
+  else if (st.tool === 'disk') addDiskAt(p);
 });
 
 window.addEventListener('mousemove', e => {
@@ -1095,6 +1112,29 @@ function cloneAnnotationAt(p) {
   markDirty();
   renderAnnotations(); renderAnnPanel(); renderTagList();
   showToast(`✓ "${src.label}" clonada`, 'success');
+}
+
+// DISCO — um clique; o servidor roda Hough só no recorte em volta dele
+async function addDiskAt(p) {
+  const img = st.images[st.currentIndex];
+  if (!img) return;
+  try {
+    const {disk} = await api(`/image/${img.id}/disk-at/`, 'POST', {x: p.x, y: p.y});
+    const label = 'object';
+    await ensureTag(label);
+    if (st.images[st.currentIndex].id !== img.id) return;   // trocou de imagem
+    if (!disk) { showToast('Nenhum disco encontrado aqui — desenhe à mão', 'error'); return; }
+    const repeated = st.annotations.some(a => {
+      if (a.geometry !== 'ellipse' || a.label.toLowerCase() === 'halo') return false;
+      return Math.hypot(a.data.cx - disk.cx, a.data.cy - disk.cy) < disk.rx;
+    });
+    if (repeated) { showToast('Este disco já está anotado', 'error'); return; }
+    st.annotations.push({
+      id: genId(), label, color: colorFor(label),
+      geometry: 'ellipse', source: 'manual', data: disk,
+    });
+    markDirty(); renderAnnotations(); renderAnnPanel(); renderTagList();
+  } catch(e) { showToast('Erro ao procurar o disco', 'error'); }
 }
 
 // 1-based inclusive image range → list of image ids (shared by detect & label sets)
@@ -1397,6 +1437,7 @@ function cursorForTool() {
   return 'crosshair';
 }
 const TOOL_HINTS = {
+  disk:     'Clique em um disco &nbsp;·&nbsp; o círculo é ajustado sozinho &nbsp;·&nbsp; rotulado <kbd>object</kbd>',
   polygon:  'Clique para adicionar pontos &nbsp;·&nbsp; <kbd>Enter</kbd> ou duplo-clique para fechar &nbsp;·&nbsp; <kbd>Esc</kbd> para cancelar',
   freehand: 'Segure o botão e contorne a região &nbsp;·&nbsp; solte para fechar &nbsp;·&nbsp; <kbd>Esc</kbd> para cancelar',
   halo:     'Clique no disco e arraste até a borda do halo &nbsp;·&nbsp; centro <span style="color:#00e5c3">verde</span> = preso ao disco, <span style="color:#ff6b35">laranja</span> = solto &nbsp;·&nbsp; rotulado <kbd>halo</kbd> sem perguntar',
@@ -1676,14 +1717,28 @@ function populateHoughTagSelect() {
     st.tags.map(t => `<option value="${t.name}">${t.name}</option>`).join('');
   if (prev) sel.value = prev;
 }
+// Valores iniciais de cada método, calibrados nas fotos de celular (3072×4096).
+const MODE_DEFAULTS = {
+  disks:     {'det-rmin': 40, 'det-rmax': 70},
+  edges:     {'det-blur': 17, 'det-clahe': 0, 'det-clo': 100, 'det-chi': 150, 'det-dil': 0,
+              'det-rmin': 40, 'det-rmax': 70, 'det-aspect': 1.5},
+  threshold: {'det-blur': 5, 'det-clahe': 2, 'det-tblk': 51, 'det-tc': 20,
+              'det-rmin': 40, 'det-rmax': 70, 'det-aspect': 1.5},
+};
+function applyModeDefaults() {
+  const mode = document.querySelector('input[name="det-mode"]:checked').value;
+  Object.entries(MODE_DEFAULTS[mode]).forEach(([id, value]) => setRangeValue(id, value));
+  updateDetectMode();
+}
 function updateDetectMode() {
   const mode = document.querySelector('input[name="det-mode"]:checked').value;
+  document.querySelectorAll('.det-contour').forEach(el => el.style.display = mode === 'disks' ? 'none' : '');
   document.querySelectorAll('.det-edge').forEach(el => el.style.display = mode === 'edges' ? '' : 'none');
   document.querySelectorAll('.det-thresh').forEach(el => el.style.display = mode === 'threshold' ? '' : 'none');
 }
 
 // ── Persisted pré-anotação settings (per project, survives refresh) ──────
-const DETECT_PARAMS_KEY = `alab_detect_params_${PROJECT_ID}`;
+const DETECT_PARAMS_KEY = `alab_detect_params_v3_${PROJECT_ID}`;
 
 function loadDetectParams() {
   try { return JSON.parse(localStorage.getItem(DETECT_PARAMS_KEY)); } catch(e) { return null; }
@@ -1761,7 +1816,7 @@ async function runDetect() {
   const scope = scopeEl ? scopeEl.value : 'all';
 
   if (scope === 'all') {
-    const modeLabel = document.querySelector('input[name="det-mode"]:checked').value === 'threshold' ? 'Limiar' : 'Bordas';
+    const modeLabel = {disks: 'Discos', edges: 'Bordas', threshold: 'Limiar'}[document.querySelector('input[name="det-mode"]:checked').value];
     const ok = confirm(
       `Pré-anotar TODAS as ${st.images.length} imagens do projeto com o método "${modeLabel}"?\n\n` +
       `Detecções automáticas (⊙) anteriores serão substituídas nessas imagens. Anotações manuais são preservadas.`
@@ -2002,6 +2057,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'h'||e.key==='H') setTool('halo');
   if (e.key === 's'||e.key==='S') setTool('select');
   if (e.key === 'c'||e.key==='C') setTool('clone');
+  if ((e.key === 'd'||e.key==='D') && !e.ctrlKey && !e.metaKey) setTool('disk');
   if (e.key === 'Enter' && st.tool==='polygon' && st.polyPoints.length>=3) finishPolygon();
   if (e.key === 'Escape') {
     cancelPolygon(); cancelFreehand(); cancelHalo(); cancelAnnotation();

@@ -51,6 +51,27 @@ document.addEventListener('submit', function(e){
   const m = document.cookie.match('(?:^|; )csrftoken=([^;]*)');
   if (m) input.value = decodeURIComponent(m[1]);
 });
+
+// Native folder dialog: resolves to the chosen path, or '' if cancelled.
+async function pickFolder(button, initial) {
+  const m = document.cookie.match('(?:^|; )csrftoken=([^;]*)');
+  button.disabled = true;
+  try {
+    const r = await fetch("{% url 'pick_folder' %}", {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-CSRFToken': m ? decodeURIComponent(m[1]) : ''},
+      body: JSON.stringify({initial}),
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
+    return data.path;
+  } catch(e) {
+    alert(e.message);
+    return '';
+  } finally {
+    button.disabled = false;
+  }
+}
 </script>
 {% block extra_js %}{% endblock %}
 </body>
